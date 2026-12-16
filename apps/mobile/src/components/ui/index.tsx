@@ -127,11 +127,12 @@ export function Segmented<T extends string>({ options, value, onChange }: { opti
   );
 }
 
-export function Chip({ label, selected, onPress, left }: { label: string; selected?: boolean; onPress?: () => void; left?: ReactNode }) {
+export function Chip({ label, selected, onPress, left, accessibilityLabel }: { label: string; selected?: boolean; onPress?: () => void; left?: ReactNode; accessibilityLabel?: string }) {
   const theme = useTheme();
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
       accessibilityState={{ selected: !!selected }}
       onPress={onPress}
       style={[styles.chip, { backgroundColor: selected ? theme.accent : theme.backgroundElement }]}>

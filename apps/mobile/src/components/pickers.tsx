@@ -238,30 +238,71 @@ function QuickCategorySheet({ kind, visible, onClose, onCreated }: { kind: Categ
   );
 }
 
+const COLLAPSED_ROWS = 3;
+
 export function CategoryPicker({ categories, value, onChange, label, createKind }: { categories: Category[]; value: string | null; onChange: (id: string | null) => void; label: string; /** When set, shows a "+ New" chip that creates a category of this kind on the spot. */ createKind?: CategoryKind }) {
   const { t } = useApp();
   const [creating, setCreating] = useState(false);
+  const [expanded, setExpanded] = useState(false);
+  // Vertical offset of each chip (index 0 is "None"), measured on an invisible copy of the full list.
+  const [ys, setYs] = useState<number[]>([]);
+  const items = categories.length + 1;
+  const measured = ys.length === items && ys.every((v) => v >= 0);
+  const rows = measured ? toRows(ys) : [];
+
+  const chip = (c: Category) => (
+    <Chip
+      key={c.id}
+      label={categoryLabel(c, t)}
+      selected={c.id === value}
+      onPress={() => onChange(c.id)}
+      left={c.iconType === 'image' ? <Image source={{ uri: c.icon }} style={{ width: 18, height: 18, borderRadius: 9 }} /> : <Text>{c.icon}</Text>}
+    />
+  );
+
+  // Chips on the first rows; when more are left, the last of them makes room for the "…" button.
+  const fitting = measured ? rows.filter((r) => r < COLLAPSED_ROWS).length : items;
+  const overflow = fitting < items;
+  let visible = categories;
+  if (overflow && !expanded) {
+    visible = categories.slice(0, Math.max(0, fitting - 2));
+    const selected = categories.find((c) => c.id === value);
+    // A hidden category that is selected takes the place of the last visible chip, so it never disappears.
+    if (selected && !visible.includes(selected)) visible = [...visible.slice(0, Math.max(0, visible.length - 1)), selected];
+  }
+  const collapsed = overflow && !expanded;
+
   return (
     <View style={{ gap: Spacing.one }}>
       <Txt variant="caption" color="textSecondary">{label}</Txt>
-      <View style={styles.chipWrap}>
-        <Chip label={t('common.none')} selected={value === null} onPress={() => onChange(null)} />
-        {categories.map((c) => (
-          <Chip
-            key={c.id}
-            label={categoryLabel(c, t)}
-            selected={c.id === value}
-            onPress={() => onChange(c.id)}
-            left={c.iconType === 'image' ? <Image source={{ uri: c.icon }} style={{ width: 18, height: 18, borderRadius: 9 }} /> : <Text>{c.icon}</Text>}
-          />
-        ))}
-        {createKind ? <Chip label={t('cat.quickAdd')} onPress={() => setCreating(true)} /> : null}
+      <View>
+        {/* Invisible copy used only to find out how many chips fit on three rows. */}
+        <View key={items} pointerEvents="none" aria-hidden accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={[styles.chipWrap, { position: 'absolute', left: 0, right: 0, top: 0, opacity: 0 }]}>
+          {[null, ...categories].map((c, i) => (
+            <View key={c?.id ?? 'none'} onLayout={(e) => { const y = Math.round(e.nativeEvent.layout.y); setYs((prev) => { const next = prev.length === items ? [...prev] : Array<number>(items).fill(-1); next[i] = y; return next; }); }}>
+              {c ? chip(c) : <Chip label={t('common.none')} selected={false} onPress={() => {}} />}
+            </View>
+          ))}
+        </View>
+        <View style={styles.chipWrap}>
+          <Chip label={t('common.none')} selected={value === null} onPress={() => onChange(null)} />
+          {visible.map(chip)}
+          {collapsed ? <Chip label="…" accessibilityLabel={t('cat.showAll')} onPress={() => setExpanded(true)} /> : null}
+          {overflow && expanded ? <Chip label="▴" accessibilityLabel={t('cat.showLess')} onPress={() => setExpanded(false)} /> : null}
+          {createKind && !collapsed ? <Chip label={t('cat.quickAdd')} onPress={() => setCreating(true)} /> : null}
+        </View>
       </View>
       {createKind ? (
         <QuickCategorySheet kind={createKind} visible={creating} onClose={() => setCreating(false)} onCreated={(id) => { setCreating(false); onChange(id); }} />
       ) : null}
     </View>
   );
+}
+
+/** Turns measured y offsets into row numbers (0, 1, 2…). */
+function toRows(ys: number[]): number[] {
+  const levels = [...new Set(ys)].sort((x, y) => x - y);
+  return ys.map((y) => levels.indexOf(y));
 }
 
 /** Date input: native picker on mobile, plain text (YYYY-MM-DD) as a fallback on the web. */
