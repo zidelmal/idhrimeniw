@@ -16,6 +16,19 @@ export function CalendarModal({ visible, value, onSelect, onClose }: { visible: 
   const selected = isValidISODate(value) ? value : todayISO();
   const [cursor, setCursor] = useState(() => ({ y: Number(selected.slice(0, 4)), m: Number(selected.slice(5, 7)) - 1 }));
   const today = todayISO();
+  const [choosing, setChoosing] = useState(false);
+  // Each time the window opens it starts on the month of the selected date, showing the days.
+  const [wasVisible, setWasVisible] = useState(false);
+  if (visible !== wasVisible) {
+    setWasVisible(visible);
+    if (visible) {
+      setCursor({ y: Number(selected.slice(0, 4)), m: Number(selected.slice(5, 7)) - 1 });
+      setChoosing(false);
+    }
+  }
+  const [width, setWidth] = useState(0);
+  // Header row + six week rows: the same height for every month (and for the month chooser), so the window never jumps.
+  const bodyHeight = (width / 7) * 7;
 
   const monthLabel = useMemo(() => new Intl.DateTimeFormat(locale, { month: 'long', year: 'numeric' }).format(new Date(cursor.y, cursor.m, 1)), [locale, cursor]);
   // Monday-first week header, localised (2024-01-01 was a Monday).
@@ -23,9 +36,12 @@ export function CalendarModal({ visible, value, onSelect, onClose }: { visible: 
   const cells = useMemo(() => {
     const lead = (new Date(cursor.y, cursor.m, 1).getDay() + 6) % 7;
     const days = new Date(cursor.y, cursor.m + 1, 0).getDate();
-    return [...Array<null>(lead).fill(null), ...Array.from({ length: days }, (_, i) => i + 1)];
+    const filled = [...Array<null>(lead).fill(null), ...Array.from({ length: days }, (_, i) => i + 1)];
+    return [...filled, ...Array<null>(42 - filled.length).fill(null)];
   }, [cursor]);
 
+  const monthNames = useMemo(() => Array.from({ length: 12 }, (_, i) => new Intl.DateTimeFormat(locale, { month: 'short' }).format(new Date(2024, i, 1))), [locale]);
+  const shiftYear = (delta: number) => setCursor((c) => ({ ...c, y: c.y + delta }));
   const shift = (delta: number) => setCursor((c) => {
     const d = new Date(c.y, c.m + delta, 1);
     return { y: d.getFullYear(), m: d.getMonth() };
@@ -38,10 +54,28 @@ export function CalendarModal({ visible, value, onSelect, onClose }: { visible: 
       <Pressable style={styles.backdrop} onPress={onClose}>
         <Pressable style={[styles.box, { backgroundColor: theme.card, borderColor: theme.border }]} onPress={() => {}}>
           <View style={styles.header}>
-            <Pressable accessibilityRole="button" accessibilityLabel="‹" onPress={() => shift(-1)} style={styles.nav}><Text style={{ color: theme.text, fontSize: 22 }}>‹</Text></Pressable>
-            <Txt variant="headline" style={{ textTransform: 'capitalize' }}>{monthLabel}</Txt>
-            <Pressable accessibilityRole="button" accessibilityLabel="›" onPress={() => shift(1)} style={styles.nav}><Text style={{ color: theme.text, fontSize: 22 }}>›</Text></Pressable>
+            <Pressable accessibilityRole="button" accessibilityLabel="‹" onPress={() => (choosing ? shiftYear(-1) : shift(-1))} style={styles.nav}><Text style={{ color: theme.text, fontSize: 22 }}>‹</Text></Pressable>
+            <Pressable accessibilityRole="button" accessibilityLabel={monthLabel} onPress={() => setChoosing((v) => !v)} hitSlop={8} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+              <Txt variant="headline" style={{ textTransform: 'capitalize' }}>{choosing ? String(cursor.y) : monthLabel}</Txt>
+              <Txt color="accent">{choosing ? '▴' : '▾'}</Txt>
+            </Pressable>
+            <Pressable accessibilityRole="button" accessibilityLabel="›" onPress={() => (choosing ? shiftYear(1) : shift(1))} style={styles.nav}><Text style={{ color: theme.text, fontSize: 22 }}>›</Text></Pressable>
           </View>
+          <View style={{ height: bodyHeight || undefined }} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
+          {choosing ? (
+            <View style={styles.months}>
+              {monthNames.map((name, m) => {
+                const on = m === cursor.m;
+                return (
+                  <Pressable key={m} accessibilityRole="button" accessibilityState={{ selected: on }} onPress={() => { setCursor((c) => ({ ...c, m })); setChoosing(false); }} style={styles.monthCell}>
+                    <View style={[styles.monthPill, on && { backgroundColor: theme.accent }]}>
+                      <Text style={{ color: on ? theme.onAccent : theme.text, fontWeight: on ? '700' : '400', textTransform: 'capitalize' }}>{name}</Text>
+                    </View>
+                  </Pressable>
+                );
+              })}
+            </View>
+          ) : (
           <View style={styles.grid}>
             {weekdays.map((w, i) => (
               <View key={`w${i}`} style={styles.cell}><Txt variant="caption" color="textSecondary">{w}</Txt></View>
@@ -60,6 +94,8 @@ export function CalendarModal({ visible, value, onSelect, onClose }: { visible: 
               );
             })}
           </View>
+          )}
+          </View>
           <View style={{ flexDirection: 'row', gap: Spacing.two }}>
             <Button label={t('common.today')} variant="secondary" onPress={() => pick(today)} style={{ flex: 1 }} />
             <Button label={t('common.cancel')} variant="ghost" onPress={onClose} style={{ flex: 1 }} />
@@ -77,5 +113,8 @@ const styles = StyleSheet.create({
   nav: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   grid: { flexDirection: 'row', flexWrap: 'wrap' },
   cell: { width: `${100 / 7}%`, aspectRatio: 1, alignItems: 'center', justifyContent: 'center' },
+  months: { flex: 1, flexDirection: 'row', flexWrap: 'wrap' },
+  monthCell: { width: '33.33%', height: '25%', alignItems: 'center', justifyContent: 'center' },
+  monthPill: { width: '85%', height: '70%', borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
   day: { width: '84%', aspectRatio: 1, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
 });
