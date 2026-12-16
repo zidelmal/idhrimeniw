@@ -55,7 +55,7 @@ export default function Converter() {
         : live.feed
           ? t('conv.status.cached', { date: (live.fetchedAt ?? live.feed.date).slice(0, 10) })
           : t('conv.status.none');
-  const dot = live.status === 'online' ? theme.positive : live.status === 'loading' ? theme.textSecondary : '#E0A030';
+  const dot = live.status === 'online' ? theme.positive : live.status === 'loading' ? theme.textSecondary : theme.gold;
 
   return (
     <Screen style={{ paddingTop: 12 }}>
@@ -86,18 +86,18 @@ export default function Converter() {
         </View>
       </Card>
 
-      <Card style={{ backgroundColor: theme.accent, borderColor: theme.accent }}>
+      <Card style={{ backgroundColor: theme.hero, borderColor: theme.hero }}>
         {result !== null && main_ ? (
           <>
-            <Txt style={{ color: theme.onAccent, fontSize: 36, lineHeight: 44, fontWeight: '800', fontVariant: ['tabular-nums'] }} adjustsFontSizeToFit numberOfLines={1}>
+            <Txt style={{ color: theme.onHero, fontSize: 36, lineHeight: 44, fontWeight: '800', fontVariant: ['tabular-nums'] }} adjustsFontSizeToFit numberOfLines={1}>
               {money(result, to)}
             </Txt>
-            <Txt variant="caption" style={{ color: theme.onAccent, opacity: 0.9 }}>{t('conv.perUnit', { from, rate: fmtRate(main_.rate), to })}</Txt>
-            <Txt variant="caption" style={{ color: theme.onAccent, opacity: 0.9 }}>{t('conv.perUnit', { from: to, rate: fmtRate(1 / main_.rate), to: from })}</Txt>
-            {main_.origin === 'saved' ? <Txt variant="caption" style={{ color: theme.onAccent, opacity: 0.9 }}>{t('conv.savedOnly')}</Txt> : null}
+            <Txt variant="caption" style={{ color: theme.onHero, opacity: 0.9 }}>{t('conv.perUnit', { from, rate: fmtRate(main_.rate), to })}</Txt>
+            <Txt variant="caption" style={{ color: theme.onHero, opacity: 0.9 }}>{t('conv.perUnit', { from: to, rate: fmtRate(1 / main_.rate), to: from })}</Txt>
+            {main_.origin === 'saved' ? <Txt variant="caption" style={{ color: theme.onHero, opacity: 0.9 }}>{t('conv.savedOnly')}</Txt> : null}
           </>
         ) : (
-          <Txt style={{ color: theme.onAccent }}>{live.status === 'loading' ? t('conv.status.loading') : t('conv.noRate')}</Txt>
+          <Txt style={{ color: theme.onHero }}>{live.status === 'loading' ? t('conv.status.loading') : t('conv.noRate')}</Txt>
         )}
       </Card>
 

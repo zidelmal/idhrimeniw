@@ -25,7 +25,7 @@ export default function AccountForm() {
   const [currency, setCurrency] = useState(settings.mainCurrency);
   const [opening, setOpening] = useState('');
   const [icon, setIcon] = useState('🏦');
-  const [color, setColor] = useState('#0E7C66');
+  const [color, setColor] = useState('#157A44');
   const [archived, setArchived] = useState(false);
   const [locked, setLocked] = useState(false);
   const [errors, setErrors] = useState<{ name?: string; amount?: string }>({});

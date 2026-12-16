@@ -34,7 +34,7 @@ export default function CategoryForm() {
   const [kind, setKind] = useState<CategoryKind>('expense');
   const [iconType, setIconType] = useState<'emoji' | 'image'>('emoji');
   const [icon, setIcon] = useState('🏷️');
-  const [color, setColor] = useState('#0E7C66');
+  const [color, setColor] = useState('#157A44');
   const [archived, setArchived] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loaded, setLoaded] = useState(isNew);

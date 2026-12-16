@@ -69,24 +69,24 @@ export default function Home() {
 
   return (
     <Screen tabs fab>
-      <Card style={{ backgroundColor: theme.accent, borderColor: theme.accent }}>
+      <Card style={{ backgroundColor: theme.hero, borderColor: theme.hero }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-          <Txt variant="caption" style={{ color: theme.onAccent, opacity: 0.85 }}>{t('home.netWorth')}</Txt>
+          <Txt variant="caption" style={{ color: theme.onHero, opacity: 0.85 }}>{t('home.netWorth')}</Txt>
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={t('conv.title')}
             onPress={() => router.push('/converter')}
             hitSlop={8}
             style={{ width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.22)' }}>
-            <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke={theme.onAccent} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+            <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke={theme.onHero} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
               <Path d="M7 4L3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7" />
             </Svg>
           </Pressable>
         </View>
-        <Txt style={{ color: theme.onAccent, fontSize: 38, lineHeight: 46, fontWeight: '800', fontVariant: ['tabular-nums'] }} adjustsFontSizeToFit numberOfLines={1}>
+        <Txt style={{ color: theme.onHero, fontSize: 38, lineHeight: 46, fontWeight: '800', fontVariant: ['tabular-nums'] }} adjustsFontSizeToFit numberOfLines={1}>
           {money(view.net.total, main)}
         </Txt>
-        <Txt variant="caption" style={{ color: theme.onAccent, opacity: 0.85 }}>{t('home.inCurrency', { currency: main })}</Txt>
+        <Txt variant="caption" style={{ color: theme.gold }}>{t('home.inCurrency', { currency: main })}</Txt>
       </Card>
 
       {view.net.missing.length > 0 ? (
