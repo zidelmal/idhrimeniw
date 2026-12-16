@@ -17,11 +17,31 @@
 
 | Folder | Role |
 | --- | --- |
-| `engine/` | Pure TypeScript, no React/Expo: money, currencies, FX (`RateBook`), balances, statistics, CSV, backup crypto. Unit-tested. |
+| `engine/` | Pure TypeScript, no React/Expo: money, currencies, FX (`RateBook`), balances, periods, statistics, CSV and backup import, backup crypto. Unit-tested. |
 | `db/` | `expo-sqlite` schema + forward-only migrations (`PRAGMA user_version`), repository functions, React hooks. |
 | `i18n/` | Typed FR/EN dictionaries (a test enforces key and placeholder parity). |
 | `app/` | Expo Router screens: `(tabs)` + modal forms. |
 | `components/` | UI kit, pickers, charts (`react-native-svg`). |
+
+## Periods, search and drill-down
+
+- **One period model.** `engine/period.ts` defines a period as a granularity (day, week, month, year, all) and an anchor
+  date. Weeks start on Monday; all date maths is UTC-based so a local timezone never shifts a day. `PeriodBar` is the single
+  control used by Operations, Statistics and account pages.
+- **Statistics and Operations share filters.** Tapping a category, a chart slice or an account opens an in-place window
+  (`components/operations-sheet.tsx`) with the same period, accounts and currency, so closing it returns to the same view.
+  Operations can also be opened with route parameters (`accountId(s)`, `categoryIds`, `kind`, `currency`, period).
+- **Search** (`lib/search.ts`) is local and accent-insensitive: every word must appear in the note, category, account,
+  type, date, currency or amount (written with a dot or a comma). While a text is typed it covers all periods.
+- **Multi-currency display.** Totals convert into the main currency with `RateBook`; rows in another currency show an
+  approximate equivalent at the rate of the operation date.
+
+## Import
+
+`engine/csv-import.ts` (My Money CSV) and `engine/money-manager.ts` (Money Manager `.mmbackup`, a zip holding a SQLite file
+read in memory) produce the same neutral rows. `lib/import-operations.ts` writes them: every import creates **new** accounts
+(a name clash gets the currency appended), derives the opening balance from an optional current balance, skips exact
+duplicates and rebuilds transfers as linked legs. A cross-currency transfer without a known rate is reported, not guessed.
 
 ## Sync readiness (local half, no server yet)
 
