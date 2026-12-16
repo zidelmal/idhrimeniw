@@ -1,18 +1,56 @@
-import { DarkTheme, DefaultTheme, ThemeProvider } from 'expo-router';
-import * as SplashScreen from 'expo-splash-screen';
+import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
+import { SQLiteProvider } from 'expo-sqlite';
+import { StatusBar } from 'expo-status-bar';
 import { useColorScheme } from 'react-native';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
 
-import { AnimatedSplashOverlay } from '@/components/animated-icon';
-import AppTabs from '@/components/app-tabs';
+import { DialogHost } from '@/components/dialog-host';
+import { LockGate } from '@/components/lock-gate';
+import { Colors } from '@/constants/theme';
+import { migrate } from '@/db/schema';
+import { AppProvider, useApp } from '@/providers/app-provider';
 
-SplashScreen.preventAutoHideAsync();
+function Screens() {
+  const { t, settings } = useApp();
+  const scheme = useColorScheme() === 'dark' ? 'dark' : 'light';
+  const c = Colors[scheme];
+  const base = scheme === 'dark' ? DarkTheme : DefaultTheme;
+  const theme = { ...base, colors: { ...base.colors, background: c.background, card: c.card, text: c.text, border: c.border, primary: c.accent } };
+  const modal = { presentation: 'modal' as const, headerShown: true, headerBackButtonDisplayMode: 'minimal' as const };
 
-export default function TabLayout() {
-  const colorScheme = useColorScheme();
   return (
-    <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-      <AnimatedSplashOverlay />
-      <AppTabs />
+    <ThemeProvider value={theme}>
+      <StatusBar style="auto" />
+      <LockGate>
+        <Stack screenOptions={{ headerShown: false }}>
+          <Stack.Protected guard={settings.onboarded}>
+            <Stack.Screen name="(tabs)" />
+            <Stack.Screen name="account/[id]" options={{ ...modal, title: t('account.edit') }} />
+            <Stack.Screen name="transaction/[id]" options={{ ...modal, title: t('op.edit') }} />
+            <Stack.Screen name="transfer/[id]" options={{ ...modal, title: t('tr.edit') }} />
+            <Stack.Screen name="categories/index" options={{ headerShown: true, title: t('cat.manage') }} />
+            <Stack.Screen name="categories/[id]" options={{ ...modal, title: t('cat.edit') }} />
+            <Stack.Screen name="rates" options={{ headerShown: true, title: t('rates.title') }} />
+            <Stack.Screen name="backup" options={{ headerShown: true, title: t('bk.title') }} />
+          </Stack.Protected>
+          <Stack.Protected guard={!settings.onboarded}>
+            <Stack.Screen name="onboarding" />
+          </Stack.Protected>
+        </Stack>
+      </LockGate>
+      <DialogHost />
     </ThemeProvider>
+  );
+}
+
+export default function RootLayout() {
+  return (
+    <SafeAreaProvider>
+      <SQLiteProvider databaseName="idhrimeniw.db" onInit={migrate}>
+        <AppProvider>
+          <Screens />
+        </AppProvider>
+      </SQLiteProvider>
+    </SafeAreaProvider>
   );
 }
