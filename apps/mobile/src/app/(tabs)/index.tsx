@@ -1,5 +1,6 @@
 import { router } from 'expo-router';
-import { useMemo } from 'react';
+import { useSQLiteContext } from 'expo-sqlite';
+import { useMemo, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
 import { IconBadge } from '@/components/pickers';
@@ -11,6 +12,8 @@ import { computeBalances, computeNetWorth } from '@/engine/balances';
 import { monthRange, summarize } from '@/engine/stats';
 import { useTheme } from '@/hooks/use-theme';
 import { currentMonth, todayISO } from '@/lib/dates';
+import { showError } from '@/lib/errors';
+import { refreshRates } from '@/lib/refresh-rates';
 import { useApp } from '@/providers/app-provider';
 
 export default function Home() {
@@ -22,6 +25,21 @@ export default function Home() {
   const { txs, statTxs } = useStatTxs();
   const book = useRateBook();
   const today = todayISO();
+  const db = useSQLiteContext();
+  const [fetching, setFetching] = useState(false);
+
+  const fetchRates = async () => {
+    setFetching(true);
+    try {
+      const r = await refreshRates(db, main);
+      if (r.status === 'failed') showError(t('home.fetchRates'), new Error(t('rates.online.failed')));
+      else if (r.unavailable.length) showError(t('home.fetchRates'), new Error(t('rates.online.unavailable', { currencies: r.unavailable.join(', ') })));
+    } catch (e) {
+      showError(t('common.error'), e);
+    } finally {
+      setFetching(false);
+    }
+  };
 
   const view = useMemo(() => {
     const list = accounts ?? [];
@@ -61,7 +79,12 @@ export default function Home() {
       {view.net.missing.length > 0 ? (
         <Banner
           text={t('home.missingRates', { currencies: view.net.missing.join(', ') })}
-          action={<Button label={t('home.addRate')} variant="secondary" onPress={() => router.push('/rates')} />}
+          action={
+            <View style={{ flexDirection: 'row', gap: Spacing.two }}>
+              <Button label={t('home.fetchRates')} onPress={fetchRates} loading={fetching} style={{ flex: 1 }} />
+              <Button label={t('home.addRate')} variant="secondary" onPress={() => router.push('/rates')} style={{ flex: 1 }} />
+            </View>
+          }
         />
       ) : null}
 

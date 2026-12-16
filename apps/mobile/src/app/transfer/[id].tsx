@@ -9,7 +9,7 @@ import { useAccounts } from '@/db/hooks';
 import { addTransfer, deleteTransaction, getTransfer, updateTransfer } from '@/db/repo';
 import { convertMinor, effectiveRate } from '@/engine/fx';
 import { parseAmount, toDecimalString } from '@/engine/money';
-import { fetchRate } from '@/lib/frankfurter';
+import { fetchRate } from '@/lib/rate-fetch';
 import { confirm, showError } from '@/lib/errors';
 import { isValidISODate, todayISO } from '@/lib/dates';
 import { useApp } from '@/providers/app-provider';

@@ -431,6 +431,25 @@ export async function upsertRate(db: SQLiteDatabase, r: RateRow): Promise<void> 
   notifyDataChanged();
 }
 
+/**
+ * Stores online rates. A row the user entered (manual) or that came from a transfer is never overwritten:
+ * only rows that are already online-sourced are refreshed for the same pair and date.
+ */
+export async function saveApiRates(db: SQLiteDatabase, rows: readonly { base: string; quote: string; rate: number; asOf: string }[]): Promise<void> {
+  await db.withTransactionAsync(async () => {
+    for (const r of rows) {
+      if (!isCurrencyCode(r.base) || !isCurrencyCode(r.quote) || r.base === r.quote) continue; // provider knows more codes than we do
+      if (!(r.rate > 0) || !Number.isFinite(r.rate) || !isValidISODate(r.asOf)) continue;
+      await db.runAsync(
+        `INSERT INTO exchange_rates (base, quote, rate, as_of, source) VALUES (?, ?, ?, ?, 'api')
+         ON CONFLICT(base, quote, as_of) DO UPDATE SET rate = excluded.rate WHERE exchange_rates.source = 'api'`,
+        [r.base, r.quote, String(r.rate), r.asOf],
+      );
+    }
+  });
+  notifyDataChanged();
+}
+
 export async function deleteRate(db: SQLiteDatabase, base: string, quote: string, asOf: string): Promise<void> {
   await db.runAsync('DELETE FROM exchange_rates WHERE base = ? AND quote = ? AND as_of = ?', [base, quote, asOf]);
   notifyDataChanged();

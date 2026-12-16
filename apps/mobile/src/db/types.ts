@@ -60,6 +60,10 @@ export type Settings = {
   theme: 'system' | 'light' | 'dark';
   lockEnabled: boolean;
   onboarded: boolean;
+  /** Refresh exchange rates online when the app opens (opt-in: it is the app's only automatic network call). */
+  autoRates: boolean;
+  /** ISO timestamp of the last successful online refresh. */
+  ratesFetchedAt: string | null;
 };
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -68,4 +72,6 @@ export const DEFAULT_SETTINGS: Settings = {
   theme: 'system',
   lockEnabled: false,
   onboarded: false,
+  autoRates: false,
+  ratesFetchedAt: null,
 };

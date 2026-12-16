@@ -1,20 +1,25 @@
 import { Stack } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useState } from 'react';
-import { View } from 'react-native';
+import { Switch, View } from 'react-native';
 
 import { CurrencyPicker, DateField } from '@/components/pickers';
 import { Button, Card, Divider, Field, Row, Screen, Section, Txt } from '@/components/ui';
 import { useRates } from '@/db/hooks';
+import { useTheme } from '@/hooks/use-theme';
 import { deleteRate, upsertRate } from '@/db/repo';
-import { fetchRate } from '@/lib/frankfurter';
+import { fetchRate } from '@/lib/rate-fetch';
+import { refreshRates } from '@/lib/refresh-rates';
 import { confirm, showError } from '@/lib/errors';
 import { isValidISODate, todayISO } from '@/lib/dates';
 import { useApp } from '@/providers/app-provider';
 
 export default function Rates() {
   const db = useSQLiteContext();
-  const { t, settings } = useApp();
+  const { t, settings, update, locale } = useApp();
+  const theme = useTheme();
+  const [refreshing, setRefreshing] = useState(false);
+  const [report, setReport] = useState<string[]>([]);
   const { data } = useRates();
   const [base, setBase] = useState('USD');
   const [quote, setQuote] = useState(settings.mainCurrency === 'USD' ? 'EUR' : settings.mainCurrency);
@@ -43,6 +48,25 @@ export default function Rates() {
     }
   };
 
+  const refreshAll = async () => {
+    setRefreshing(true);
+    setReport([]);
+    try {
+      const r = await refreshRates(db, settings.mainCurrency);
+      const lines: string[] = [];
+      if (r.status === 'failed') lines.push(t('rates.online.failed'));
+      else if (r.status === 'ok') lines.push(t('rates.online.result', { updated: r.updated }));
+      else if (r.keptManual.length === 0) lines.push(t('rates.online.nothing', { currency: settings.mainCurrency }));
+      if (r.keptManual.length) lines.push(t('rates.online.kept', { currencies: r.keptManual.join(', ') }));
+      if (r.unavailable.length) lines.push(t('rates.online.unavailable', { currencies: r.unavailable.join(', ') }));
+      setReport(lines);
+    } catch (e) {
+      showError(t('common.error'), e);
+    } finally {
+      setRefreshing(false);
+    }
+  };
+
   const fetchOnline = async () => {
     if (base === quote) return setError(t('rates.samePair'));
     setFetching(true);
@@ -56,6 +80,27 @@ export default function Rates() {
     <Screen style={{ paddingTop: 12 }}>
       <Stack.Screen options={{ title: t('rates.title') }} />
       <Txt color="textSecondary">{t('rates.intro')}</Txt>
+      <Card>
+        <Txt variant="headline">{t('rates.online.title')}</Txt>
+        <Txt variant="caption" color="textSecondary">
+          {settings.ratesFetchedAt
+            ? t('rates.online.last', { date: new Date(settings.ratesFetchedAt).toLocaleString(locale, { dateStyle: 'medium', timeStyle: 'short' }) })
+            : t('rates.online.never')}
+        </Txt>
+        <Button label={t('rates.online.refresh')} onPress={refreshAll} loading={refreshing} />
+        {report.map((line) => (
+          <Txt key={line} variant="caption">{line}</Txt>
+        ))}
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+          <View style={{ flex: 1 }}>
+            <Txt>{t('rates.online.auto')}</Txt>
+            <Txt variant="caption" color="textSecondary">{t('rates.online.autoHint')}</Txt>
+          </View>
+          <Switch value={settings.autoRates} onValueChange={(v) => void update('autoRates', v)} trackColor={{ true: theme.accent }} />
+        </View>
+        <Txt variant="caption" color="textSecondary">{t('rates.online.disclaimer')}</Txt>
+        <Txt variant="caption" color="textSecondary">{t('rates.online.sources')}</Txt>
+      </Card>
       <Card>
         <View style={{ flexDirection: 'row', gap: 8 }}>
           <View style={{ flex: 1 }}><CurrencyPicker label={t('rates.base')} value={base} onChange={setBase} /></View>

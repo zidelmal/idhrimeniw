@@ -4,6 +4,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useColorScheme } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import { AutoRates } from '@/components/auto-rates';
 import { DialogHost } from '@/components/dialog-host';
 import { LockGate } from '@/components/lock-gate';
 import { Colors } from '@/constants/theme';
@@ -38,6 +39,7 @@ function Screens() {
           </Stack.Protected>
         </Stack>
       </LockGate>
+      <AutoRates />
       <DialogHost />
     </ThemeProvider>
   );
