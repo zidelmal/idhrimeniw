@@ -221,3 +221,11 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Local
+.DS_Store
+.env
+.env.*
+!.env.example
+node_modules/
+.claude/worktrees/

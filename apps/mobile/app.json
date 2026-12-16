@@ -1,11 +1,11 @@
 {
   "expo": {
-    "name": "mobile",
-    "slug": "mobile",
+    "name": "IdhrimenIw",
+    "slug": "idhrimeniw",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
-    "scheme": "mobile",
+    "scheme": "idhrimeniw",
     "userInterfaceStyle": "automatic",
     "ios": {
       "icon": "./assets/expo.icon"
