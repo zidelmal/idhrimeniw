@@ -1,0 +1,266 @@
+import { useMemo, useState, type ComponentProps } from 'react';
+import { FlatList, Image, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import Svg, { Path, Rect } from 'react-native-svg';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { CalendarModal } from '@/components/calendar';
+import { CalculatorModal } from '@/components/calculator';
+import { Button, Chip, Field, Txt } from '@/components/ui';
+import { Radius, Spacing } from '@/constants/theme';
+import type { Account, Category } from '@/db/types';
+import { evaluateExpression, formatResult, isExpression } from '@/engine/calc';
+import { CURRENCIES, decimalsOf, type Currency } from '@/engine/currencies';
+import { useTheme } from '@/hooks/use-theme';
+import { COLORS, EMOJIS } from '@/lib/emoji';
+import { isValidISODate } from '@/lib/dates';
+import { useApp } from '@/providers/app-provider';
+import type { TranslationKey } from '@/i18n';
+
+export function categoryLabel(c: Pick<Category, 'nameKey' | 'name'>, t: (k: TranslationKey) => string): string {
+  return c.nameKey ? t(c.nameKey as TranslationKey) : (c.name ?? '');
+}
+
+/** Emoji or a (small) custom image, inside a tinted circle. */
+export function IconBadge({ icon, iconType = 'emoji', color, size = 40 }: { icon: string; iconType?: 'emoji' | 'image'; color: string; size?: number }) {
+  return (
+    <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: `${color}33`, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
+      {iconType === 'image' ? (
+        <Image source={{ uri: icon }} style={{ width: size, height: size }} accessibilityIgnoresInvertColors />
+      ) : (
+        <Text style={{ fontSize: size * 0.5 }}>{icon}</Text>
+      )}
+    </View>
+  );
+}
+
+function Sheet({ visible, onClose, title, children }: { visible: boolean; onClose: () => void; title: string; children: React.ReactNode }) {
+  const theme = useTheme();
+  const insets = useSafeAreaInsets();
+  return (
+    <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
+      <View style={{ flex: 1, backgroundColor: theme.background, paddingTop: Platform.OS === 'android' ? insets.top : Spacing.three }}>
+        <View style={styles.sheetHeader}>
+          <Txt variant="headline">{title}</Txt>
+          <Pressable accessibilityRole="button" onPress={onClose} hitSlop={12}>
+            <Txt color="accent" style={{ fontWeight: '600' }}>✕</Txt>
+          </Pressable>
+        </View>
+        {children}
+      </View>
+    </Modal>
+  );
+}
+
+export function CurrencyPicker({ value, onChange, label, disabled }: { value: string; onChange: (code: string) => void; label?: string; disabled?: boolean }) {
+  const theme = useTheme();
+  const { t, language } = useApp();
+  const [open, setOpen] = useState(false);
+  const [q, setQ] = useState('');
+  const names = useMemo(() => {
+    try {
+      return new Intl.DisplayNames([language], { type: 'currency' });
+    } catch {
+      return null;
+    }
+  }, [language]);
+  const nameOf = (code: string) => {
+    try {
+      return names?.of(code) ?? '';
+    } catch {
+      return '';
+    }
+  };
+  const data = useMemo(() => {
+    const s = q.trim().toLowerCase();
+    return CURRENCIES.filter((c) => !s || c.code.toLowerCase().includes(s) || nameOf(c.code).toLowerCase().includes(s));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [q, names]);
+
+  return (
+    <View style={{ gap: Spacing.one }}>
+      {label ? <Txt variant="caption" color="textSecondary">{label}</Txt> : null}
+      <Pressable
+        accessibilityRole="button"
+        disabled={disabled}
+        onPress={() => setOpen(true)}
+        style={[styles.select, { backgroundColor: theme.card, borderColor: theme.border, opacity: disabled ? 0.5 : 1 }]}>
+        <Txt style={{ fontWeight: '600' }}>{value}</Txt>
+        <Txt color="textSecondary" numberOfLines={1} style={{ flex: 1 }}>{nameOf(value)}</Txt>
+        <Txt color="textSecondary">⌄</Txt>
+      </Pressable>
+      <Sheet visible={open} onClose={() => setOpen(false)} title={t('common.currency')}>
+        <TextInput
+          value={q}
+          onChangeText={setQ}
+          placeholder={t('common.search')}
+          placeholderTextColor={theme.textSecondary}
+          autoCapitalize="none"
+          style={[styles.search, { color: theme.text, backgroundColor: theme.card, borderColor: theme.border }]}
+        />
+        <FlatList
+          data={data}
+          keyExtractor={(c) => c.code}
+          keyboardShouldPersistTaps="handled"
+          renderItem={({ item }: { item: Currency }) => (
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => {
+                onChange(item.code);
+                setOpen(false);
+                setQ('');
+              }}
+              style={[styles.currencyRow, item.code === value && { backgroundColor: theme.backgroundElement }]}>
+              <Txt style={{ fontWeight: '700', width: 56 }}>{item.code}</Txt>
+              <Txt color="textSecondary" style={{ flex: 1 }} numberOfLines={1}>{nameOf(item.code)}</Txt>
+            </Pressable>
+          )}
+        />
+      </Sheet>
+    </View>
+  );
+}
+
+export function EmojiPicker({ value, onChange }: { value: string; onChange: (e: string) => void }) {
+  const theme = useTheme();
+  return (
+    <View style={styles.grid}>
+      {EMOJIS.map((e) => (
+        <Pressable
+          key={e}
+          accessibilityRole="button"
+          accessibilityLabel={e}
+          onPress={() => onChange(e)}
+          style={[styles.emojiCell, { backgroundColor: e === value ? theme.accent : theme.backgroundElement }]}>
+          <Text style={{ fontSize: 22 }}>{e}</Text>
+        </Pressable>
+      ))}
+    </View>
+  );
+}
+
+export function ColorPicker({ value, onChange }: { value: string; onChange: (c: string) => void }) {
+  const theme = useTheme();
+  return (
+    <View style={styles.grid}>
+      {COLORS.map((c) => (
+        <Pressable
+          key={c}
+          accessibilityRole="button"
+          accessibilityLabel={c}
+          onPress={() => onChange(c)}
+          style={[styles.colorCell, { backgroundColor: c, borderColor: c === value ? theme.text : 'transparent' }]}
+        />
+      ))}
+    </View>
+  );
+}
+
+export function AccountPicker({ accounts, value, onChange, label }: { accounts: Account[]; value: string | null; onChange: (id: string) => void; label: string }) {
+  return (
+    <View style={{ gap: Spacing.one }}>
+      <Txt variant="caption" color="textSecondary">{label}</Txt>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: Spacing.two }}>
+        {accounts.map((a) => (
+          <Chip key={a.id} label={`${a.name} · ${a.currency}`} selected={a.id === value} onPress={() => onChange(a.id)} left={<Text>{a.icon}</Text>} />
+        ))}
+      </ScrollView>
+    </View>
+  );
+}
+
+export function CategoryPicker({ categories, value, onChange, label }: { categories: Category[]; value: string | null; onChange: (id: string | null) => void; label: string }) {
+  const { t } = useApp();
+  return (
+    <View style={{ gap: Spacing.one }}>
+      <Txt variant="caption" color="textSecondary">{label}</Txt>
+      <View style={styles.chipWrap}>
+        <Chip label={t('common.none')} selected={value === null} onPress={() => onChange(null)} />
+        {categories.map((c) => (
+          <Chip
+            key={c.id}
+            label={categoryLabel(c, t)}
+            selected={c.id === value}
+            onPress={() => onChange(c.id)}
+            left={c.iconType === 'image' ? <Image source={{ uri: c.icon }} style={{ width: 18, height: 18, borderRadius: 9 }} /> : <Text>{c.icon}</Text>}
+          />
+        ))}
+      </View>
+    </View>
+  );
+}
+
+/** Date input: native picker on mobile, plain text (YYYY-MM-DD) as a fallback on the web. */
+export function DateField({ value, onChange, label }: { value: string; onChange: (d: string) => void; label: string }) {
+  const theme = useTheme();
+  const { locale } = useApp();
+  const [open, setOpen] = useState(false);
+  const pretty = isValidISODate(value)
+    ? new Intl.DateTimeFormat(locale, { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(`${value}T12:00:00`))
+    : value;
+  return (
+    <View style={{ gap: Spacing.one }}>
+      <Txt variant="caption" color="textSecondary">{label}</Txt>
+      <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={() => setOpen(true)} style={[styles.select, { backgroundColor: theme.card, borderColor: theme.border, justifyContent: 'space-between' }]}>
+        <Txt style={{ textTransform: 'capitalize' }}>{pretty}</Txt>
+        <Svg width={22} height={22} viewBox="0 0 24 24" fill="none" stroke={theme.accent} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+          <Rect x={3} y={5} width={18} height={16} rx={3} />
+          <Path d="M3 10h18M8 3v4M16 3v4" />
+        </Svg>
+      </Pressable>
+      <CalendarModal visible={open} value={value} onSelect={onChange} onClose={() => setOpen(false)} />
+    </View>
+  );
+}
+
+export function FormActions({ onSave, onCancel, onDelete, saving, saveLabel }: { onSave: () => void; onCancel: () => void; onDelete?: () => void; saving?: boolean; saveLabel?: string }) {
+  const { t } = useApp();
+  return (
+    <View style={{ gap: Spacing.two }}>
+      <Button label={saveLabel ?? t('common.save')} onPress={onSave} loading={saving} />
+      <Button label={t('common.cancel')} variant="secondary" onPress={onCancel} />
+      {onDelete ? <Button label={t('common.delete')} variant="ghost" onPress={onDelete} /> : null}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  sheetHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: Spacing.three, paddingBottom: Spacing.two },
+  select: { minHeight: 48, borderRadius: Radius.md, borderWidth: 1, paddingHorizontal: Spacing.three, flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
+  search: { minHeight: 44, marginHorizontal: Spacing.three, marginBottom: Spacing.two, borderRadius: Radius.md, borderWidth: 1, paddingHorizontal: Spacing.three, fontSize: 16 },
+  currencyRow: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: Spacing.three, minHeight: 48 },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
+  emojiCell: { width: 44, height: 44, borderRadius: Radius.md, alignItems: 'center', justifyContent: 'center' },
+  colorCell: { width: 34, height: 34, borderRadius: 17, borderWidth: 3 },
+  chipWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
+});
+
+/** Amount input with a built-in calculator (button) and inline maths: "12+8,5" is evaluated when leaving the field. */
+export function AmountField({ currency, onChangeText, value, ...rest }: Omit<ComponentProps<typeof Field>, 'right'> & { currency?: string; value: string; onChangeText: (v: string) => void }) {
+  const theme = useTheme();
+  const { t } = useApp();
+  const [open, setOpen] = useState(false);
+  const decimals = currency ? decimalsOf(currency) : 2;
+  const commit = (v: string) => onChangeText(v);
+  return (
+    <>
+      <Field
+        {...rest}
+        value={value}
+        onChangeText={onChangeText}
+        onBlur={() => {
+          const r = isExpression(value) ? evaluateExpression(value) : null;
+          if (r !== null) commit(formatResult(r, decimals));
+        }}
+        right={
+          <Pressable accessibilityRole="button" accessibilityLabel={t('calc.title')} onPress={() => setOpen(true)} hitSlop={8} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
+            <Svg width={24} height={24} viewBox="0 0 24 24" fill="none" stroke={theme.accent} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+              <Rect x={4} y={2} width={16} height={20} rx={3} />
+              <Path d="M8 6h8M8 11h.01M12 11h.01M16 11h.01M8 15h.01M12 15h.01M16 15h.01M8 19h.01M12 19h.01M16 19h.01" />
+            </Svg>
+          </Pressable>
+        }
+      />
+      <CalculatorModal visible={open} initial={value} decimals={decimals} onUse={(v) => { commit(v); setOpen(false); }} onClose={() => setOpen(false)} />
+    </>
+  );
+}
