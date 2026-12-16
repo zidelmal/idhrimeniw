@@ -1,4 +1,4 @@
-import { Stack } from 'expo-router';
+import { router, Stack } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useState } from 'react';
 import { Switch, View } from 'react-native';
@@ -80,6 +80,7 @@ export default function Rates() {
     <Screen style={{ paddingTop: 12 }}>
       <Stack.Screen options={{ title: t('rates.title') }} />
       <Txt color="textSecondary">{t('rates.intro')}</Txt>
+      <Button label={t('conv.title')} variant="secondary" onPress={() => router.push('/converter')} />
       <Card>
         <Txt variant="headline">{t('rates.online.title')}</Txt>
         <Txt variant="caption" color="textSecondary">

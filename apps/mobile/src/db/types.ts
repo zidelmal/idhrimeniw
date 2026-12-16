@@ -64,6 +64,9 @@ export type Settings = {
   autoRates: boolean;
   /** ISO timestamp of the last successful online refresh. */
   ratesFetchedAt: string | null;
+  /** Last currencies used in the converter (null = pick sensible defaults). */
+  converterFrom: string | null;
+  converterTo: string | null;
 };
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -74,4 +77,6 @@ export const DEFAULT_SETTINGS: Settings = {
   onboarded: false,
   autoRates: false,
   ratesFetchedAt: null,
+  converterFrom: null,
+  converterTo: null,
 };

@@ -80,6 +80,8 @@ export default function Settings() {
         <Card style={{ paddingVertical: 4 }}>
           <Row title={t('cat.manage')} right={<Txt color="textSecondary">›</Txt>} onPress={() => router.push('/categories')} />
           <Divider />
+          <Row title={t('conv.title')} right={<Txt color="textSecondary">›</Txt>} onPress={() => router.push('/converter')} />
+          <Divider />
           <Row title={t('rates.title')} right={<Txt color="textSecondary">›</Txt>} onPress={() => router.push('/rates')} />
           <Divider />
           <Row title={t('set.backup')} right={<Txt color="textSecondary">›</Txt>} onPress={() => router.push('/backup')} />

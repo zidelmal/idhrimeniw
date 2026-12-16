@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Feed } from '@/engine/rate-feed';
 import { refreshRates } from '@/lib/refresh-rates';
 
-import { createAccount, getSettings, listRates, saveApiRates, upsertRate } from '../repo';
+import { createAccount, getSettings, listRates, loadRateCache, saveApiRates, saveRateCache, upsertRate } from '../repo';
 import { migrate } from '../schema';
 import { adapter } from './sqlite-adapter';
 
@@ -90,5 +90,20 @@ describe('refreshRates', () => {
     const fetchImpl = vi.fn(async () => feed({}));
     expect((await refreshRates(db, 'EUR', fetchImpl, now)).status).toBe('nothing');
     expect(fetchImpl).not.toHaveBeenCalled();
+  });
+});
+
+describe('rate cache', () => {
+  it('keeps the latest feed, round-trips it and trims old bases', async () => {
+    const db = adapter();
+    await migrate(db);
+    expect(await loadRateCache(db)).toBeNull();
+    for (const [i, base] of ['EUR', 'USD', 'GBP', 'CHF'].entries()) {
+      await saveRateCache(db, { base, date: '2026-12-15', rates: { DZD: 150 + i } }, `2026-12-15T10:0${i}:00.000Z`);
+    }
+    const last = await loadRateCache(db);
+    expect(last?.feed).toEqual({ base: 'CHF', date: '2026-12-15', rates: { DZD: 153 } });
+    const n = await db.getFirstAsync<{ n: number }>('SELECT COUNT(*) AS n FROM rate_cache');
+    expect(n?.n).toBe(3);
   });
 });

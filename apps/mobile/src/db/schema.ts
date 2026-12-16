@@ -89,6 +89,15 @@ const MIGRATIONS: string[] = [
   `,
   // v2: sync readiness (see syncReadinessMigration)
   syncReadinessMigration(),
+  // v3: offline cache of the last downloaded rate feeds (device-local, never synced or backed up)
+  `
+  CREATE TABLE rate_cache (
+    base TEXT PRIMARY KEY NOT NULL,
+    feed_date TEXT NOT NULL,
+    fetched_at TEXT NOT NULL,
+    rates TEXT NOT NULL
+  );
+  `,
 ];
 
 /**

@@ -1,6 +1,6 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
-import { listAccounts, listRates, saveApiRates, setSetting } from '@/db/repo';
+import { listAccounts, listRates, saveApiRates, saveRateCache, setSetting } from '@/db/repo';
 import { buildApiRates, planRefresh } from '@/engine/rate-feed';
 import type { Feed } from '@/engine/rate-feed';
 import { todayISO } from '@/lib/dates';
@@ -33,6 +33,7 @@ export async function refreshRates(
   const feed = await fetchImpl(main);
   if (!feed) return { status: 'failed', updated: 0, keptManual: plan.keptManual, unavailable: [] };
 
+  await saveRateCache(db, feed, now.toISOString());
   const { rows, unavailable } = buildApiRates(feed, plan.quotes, todayISO());
   await saveApiRates(db, rows);
   await setSetting(db, 'ratesFetchedAt', now.toISOString());

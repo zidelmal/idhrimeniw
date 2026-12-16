@@ -32,6 +32,7 @@ function Screens() {
             <Stack.Screen name="categories/index" options={{ headerShown: true, title: t('cat.manage') }} />
             <Stack.Screen name="categories/[id]" options={{ ...modal, title: t('cat.edit') }} />
             <Stack.Screen name="rates" options={{ headerShown: true, title: t('rates.title') }} />
+            <Stack.Screen name="converter" options={{ headerShown: true, title: t('conv.title') }} />
             <Stack.Screen name="backup" options={{ headerShown: true, title: t('bk.title') }} />
           </Stack.Protected>
           <Stack.Protected guard={!settings.onboarded}>

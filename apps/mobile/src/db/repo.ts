@@ -4,6 +4,7 @@ import type { SQLiteDatabase } from 'expo-sqlite';
 import { isCurrencyCode } from '@/engine/currencies';
 import { effectiveRate } from '@/engine/fx';
 import type { FxRate } from '@/engine/fx';
+import type { Feed } from '@/engine/rate-feed';
 import type { TxKind } from '@/engine/stats';
 import { isValidISODate } from '@/lib/dates';
 
@@ -453,6 +454,33 @@ export async function saveApiRates(db: SQLiteDatabase, rows: readonly { base: st
 export async function deleteRate(db: SQLiteDatabase, base: string, quote: string, asOf: string): Promise<void> {
   await db.runAsync('DELETE FROM exchange_rates WHERE base = ? AND quote = ? AND as_of = ?', [base, quote, asOf]);
   notifyDataChanged();
+}
+
+// ---------- rate cache (offline converter) ----------
+
+export type CachedFeed = { feed: Feed; fetchedAt: string };
+
+/** Keeps the last few downloaded feeds so the converter keeps working offline. Not synced, not backed up. */
+export async function saveRateCache(db: SQLiteDatabase, feed: Feed, fetchedAt: string): Promise<void> {
+  await db.runAsync(
+    `INSERT INTO rate_cache (base, feed_date, fetched_at, rates) VALUES (?, ?, ?, ?)
+     ON CONFLICT(base) DO UPDATE SET feed_date = excluded.feed_date, fetched_at = excluded.fetched_at, rates = excluded.rates`,
+    [feed.base, feed.date, fetchedAt, JSON.stringify(feed.rates)],
+  );
+  await db.runAsync('DELETE FROM rate_cache WHERE base NOT IN (SELECT base FROM rate_cache ORDER BY fetched_at DESC LIMIT 3)');
+}
+
+/** The most recently downloaded feed. Any base works: every pair can be derived from one feed. */
+export async function loadRateCache(db: SQLiteDatabase): Promise<CachedFeed | null> {
+  const r = await db.getFirstAsync<{ base: string; feed_date: string; fetched_at: string; rates: string }>(
+    'SELECT * FROM rate_cache ORDER BY fetched_at DESC LIMIT 1',
+  );
+  if (!r) return null;
+  try {
+    return { feed: { base: r.base, date: r.feed_date, rates: JSON.parse(r.rates) as Record<string, number> }, fetchedAt: r.fetched_at };
+  } catch {
+    return null;
+  }
 }
 
 // ---------- backup ----------
