@@ -68,6 +68,18 @@ describe('accounts & operations', () => {
     expect((await listTransactions(db, { limit: 2 })).map((t) => t.date)).toEqual(['2026-02-01', '2026-01-06']);
     expect((await listTransactions(db, { limit: 2, offset: 2 })).length).toBe(1);
   });
+  it('filters by several accounts at once', async () => {
+    const a = await acct('A', 'EUR');
+    const b = await acct('B', 'EUR');
+    const c = await acct('C', 'EUR');
+    for (const [acc, n] of [[a, 1], [b, 2], [c, 3]] as const) {
+      await addTransaction(db, { accountId: acc, categoryId: null, kind: 'expense', amount: n * 100, date: '2026-03-01', note: '' });
+    }
+    expect((await listTransactions(db, { accountIds: [a, b] })).map((t) => t.amount).sort((x, y) => x - y)).toEqual([-200, -100]);
+    expect((await listTransactions(db, { accountIds: [c] })).length).toBe(1);
+    expect((await listTransactions(db, { accountIds: [] })).length).toBe(3);
+  });
+
   it('locks the currency once operations exist; deletes only empty accounts', async () => {
     const a = await acct('Main', 'EUR');
     const input = { name: 'Main', type: 'checking' as const, currency: 'USD', icon: '🏦', color: '#000', openingBalance: 0 };

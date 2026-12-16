@@ -1,3 +1,4 @@
+import { useSQLiteContext } from 'expo-sqlite';
 import { useMemo, useState, type ComponentProps } from 'react';
 import { FlatList, Image, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import Svg, { Path, Rect } from 'react-native-svg';
@@ -7,10 +8,12 @@ import { CalendarModal } from '@/components/calendar';
 import { CalculatorModal } from '@/components/calculator';
 import { Button, Chip, Field, Txt } from '@/components/ui';
 import { Radius, Spacing } from '@/constants/theme';
-import type { Account, Category } from '@/db/types';
+import { createCategory } from '@/db/repo';
+import type { Account, Category, CategoryKind } from '@/db/types';
 import { evaluateExpression, formatResult, isExpression } from '@/engine/calc';
 import { CURRENCIES, decimalsOf, type Currency } from '@/engine/currencies';
 import { useTheme } from '@/hooks/use-theme';
+import { showError } from '@/lib/errors';
 import { COLORS, EMOJIS } from '@/lib/emoji';
 import { isValidISODate } from '@/lib/dates';
 import { useApp } from '@/providers/app-provider';
@@ -155,21 +158,122 @@ export function ColorPicker({ value, onChange }: { value: string; onChange: (c: 
   );
 }
 
+/** Row of one account inside a list: icon, name, currency, and a selection mark. */
+function AccountRow({ account, mark, onPress, check }: { account: Account; mark: boolean; onPress: () => void; check: 'radio' | 'box' }) {
+  const theme = useTheme();
+  return (
+    <Pressable accessibilityRole={check === 'radio' ? 'radio' : 'checkbox'} accessibilityState={{ checked: mark, selected: mark }} onPress={onPress} style={[styles.currencyRow, { gap: Spacing.three }]}>
+      <IconBadge icon={account.icon} color={account.color} size={36} />
+      <View style={{ flex: 1 }}>
+        <Txt numberOfLines={1} style={{ fontWeight: '500' }}>{account.name}</Txt>
+        <Txt variant="caption" color="textSecondary">{account.currency}</Txt>
+      </View>
+      <View style={{ width: 24, height: 24, borderRadius: check === 'radio' ? 12 : 7, borderWidth: 2, borderColor: mark ? theme.accent : theme.border, backgroundColor: mark && check === 'box' ? theme.accent : 'transparent', alignItems: 'center', justifyContent: 'center' }}>
+        {mark && check === 'box' ? <Svg width={14} height={14} viewBox="0 0 24 24" fill="none" stroke={theme.onAccent} strokeWidth={3.5} strokeLinecap="round" strokeLinejoin="round"><Path d="M5 12l5 5 9-10" /></Svg> : null}
+        {mark && check === 'radio' ? <View style={{ width: 12, height: 12, borderRadius: 6, backgroundColor: theme.accent }} /> : null}
+      </View>
+    </Pressable>
+  );
+}
+
+/** Compact account field: shows the chosen account, opens a popup list to change it. */
 export function AccountPicker({ accounts, value, onChange, label }: { accounts: Account[]; value: string | null; onChange: (id: string) => void; label: string }) {
+  const theme = useTheme();
+  const [open, setOpen] = useState(false);
+  const current = accounts.find((a) => a.id === value);
   return (
     <View style={{ gap: Spacing.one }}>
       <Txt variant="caption" color="textSecondary">{label}</Txt>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: Spacing.two }}>
-        {accounts.map((a) => (
-          <Chip key={a.id} label={`${a.name} · ${a.currency}`} selected={a.id === value} onPress={() => onChange(a.id)} left={<Text>{a.icon}</Text>} />
-        ))}
-      </ScrollView>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={label}
+        onPress={() => setOpen(true)}
+        style={[styles.select, { minHeight: 44, backgroundColor: theme.card, borderColor: theme.border, justifyContent: 'space-between' }]}>
+        {current ? <IconBadge icon={current.icon} color={current.color} size={28} /> : null}
+        <Txt numberOfLines={1} style={{ flex: 1, fontWeight: '500' }}>{current ? `${current.name} · ${current.currency}` : '—'}</Txt>
+        <Txt color="textSecondary">▾</Txt>
+      </Pressable>
+      <Sheet visible={open} onClose={() => setOpen(false)} title={label}>
+        <ScrollView contentContainerStyle={{ paddingHorizontal: Spacing.three, paddingBottom: Spacing.five, gap: Spacing.one }}>
+          {accounts.map((a) => (
+            <AccountRow key={a.id} account={a} check="radio" mark={a.id === value} onPress={() => { onChange(a.id); setOpen(false); }} />
+          ))}
+        </ScrollView>
+      </Sheet>
     </View>
   );
 }
 
-export function CategoryPicker({ categories, value, onChange, label }: { categories: Category[]; value: string | null; onChange: (id: string | null) => void; label: string }) {
+/**
+ * Multi-select account filter: one compact field that opens a checklist.
+ * An empty selection means "all accounts".
+ */
+export function AccountMultiPicker({ accounts, value, onChange, label }: { accounts: Account[]; value: string[]; onChange: (ids: string[]) => void; label: string }) {
+  const theme = useTheme();
   const { t } = useApp();
+  const [open, setOpen] = useState(false);
+  const selected = accounts.filter((a) => value.includes(a.id));
+  const summary = selected.length === 0 ? t('op.allAccounts') : selected.length === 1 ? selected[0].name : t('op.nAccounts', { n: selected.length });
+  const toggle = (id: string) => onChange(value.includes(id) ? value.filter((x) => x !== id) : [...value, id]);
+  return (
+    <View style={{ gap: Spacing.one }}>
+      <Txt variant="caption" color="textSecondary">{label}</Txt>
+      <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={() => setOpen(true)} style={[styles.select, { backgroundColor: theme.card, borderColor: theme.border, justifyContent: 'space-between' }]}>
+        <Txt numberOfLines={1} style={{ flex: 1 }}>{summary}</Txt>
+        <Txt color="textSecondary">▾</Txt>
+      </Pressable>
+      <Sheet visible={open} onClose={() => setOpen(false)} title={label}>
+        <ScrollView contentContainerStyle={{ paddingHorizontal: Spacing.three, paddingBottom: Spacing.five, gap: Spacing.one }}>
+          {accounts.map((a) => (
+            <AccountRow key={a.id} account={a} check="box" mark={value.includes(a.id)} onPress={() => toggle(a.id)} />
+          ))}
+        </ScrollView>
+        <View style={{ flexDirection: 'row', gap: Spacing.two, paddingHorizontal: Spacing.three, paddingBottom: Spacing.four }}>
+          <Button label={t('op.reset')} variant="secondary" onPress={() => onChange([])} style={{ flex: 1 }} />
+          <Button label={t('common.done')} onPress={() => setOpen(false)} style={{ flex: 1 }} />
+        </View>
+      </Sheet>
+    </View>
+  );
+}
+
+/** Create a category without leaving the form: name, emoji, colour. It is selected right away. */
+function QuickCategorySheet({ kind, visible, onClose, onCreated }: { kind: CategoryKind; visible: boolean; onClose: () => void; onCreated: (id: string) => void }) {
+  const db = useSQLiteContext();
+  const { t } = useApp();
+  const [name, setName] = useState('');
+  const [icon, setIcon] = useState('🏷️');
+  const [color, setColor] = useState(COLORS[0]);
+  const [error, setError] = useState<string | null>(null);
+
+  const close = () => { setName(''); setIcon('🏷️'); setError(null); onClose(); };
+  const save = async () => {
+    if (!name.trim()) return setError(t('cat.nameRequired'));
+    try {
+      const id = await createCategory(db, { name, kind, iconType: 'emoji', icon, color });
+      setName(''); setIcon('🏷️'); setError(null);
+      onCreated(id);
+    } catch (e) {
+      showError(t('common.error'), e);
+    }
+  };
+
+  return (
+    <Sheet visible={visible} onClose={close} title={t('cat.new')}>
+      <ScrollView contentContainerStyle={{ padding: Spacing.three, gap: Spacing.three }} keyboardShouldPersistTaps="handled">
+        <View style={{ alignItems: 'center' }}><IconBadge icon={icon} color={color} size={64} /></View>
+        <Field label={t('common.name')} value={name} onChangeText={setName} error={error} autoFocus />
+        <EmojiPicker value={icon} onChange={setIcon} />
+        <ColorPicker value={color} onChange={setColor} />
+        <Button label={t('common.save')} onPress={save} />
+      </ScrollView>
+    </Sheet>
+  );
+}
+
+export function CategoryPicker({ categories, value, onChange, label, createKind }: { categories: Category[]; value: string | null; onChange: (id: string | null) => void; label: string; /** When set, shows a "+ New" chip that creates a category of this kind on the spot. */ createKind?: CategoryKind }) {
+  const { t } = useApp();
+  const [creating, setCreating] = useState(false);
   return (
     <View style={{ gap: Spacing.one }}>
       <Txt variant="caption" color="textSecondary">{label}</Txt>
@@ -184,7 +288,11 @@ export function CategoryPicker({ categories, value, onChange, label }: { categor
             left={c.iconType === 'image' ? <Image source={{ uri: c.icon }} style={{ width: 18, height: 18, borderRadius: 9 }} /> : <Text>{c.icon}</Text>}
           />
         ))}
+        {createKind ? <Chip label={t('cat.quickAdd')} onPress={() => setCreating(true)} /> : null}
       </View>
+      {createKind ? (
+        <QuickCategorySheet kind={createKind} visible={creating} onClose={() => setCreating(false)} onCreated={(id) => { setCreating(false); onChange(id); }} />
+      ) : null}
     </View>
   );
 }

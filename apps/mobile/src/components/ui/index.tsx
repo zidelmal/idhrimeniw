@@ -15,6 +15,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { AddFab } from '@/components/add-fab';
 import { Radius, Spacing, type ThemeColor } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
@@ -35,15 +36,18 @@ export function Txt({ variant = 'body', color = 'text', style, ...rest }: TextPr
 }
 
 /** Scrollable screen with safe-area padding. `tabs` adds room for the bottom tab bar. */
-export function Screen({ children, tabs = false, scroll = true, style }: { children: ReactNode; tabs?: boolean; scroll?: boolean; style?: StyleProp<ViewStyle> }) {
+export function Screen({ children, tabs = false, fab = false, scroll = true, style }: { children: ReactNode; tabs?: boolean; /** Show the floating "new operation" button. */ fab?: boolean | 'account'; scroll?: boolean; style?: StyleProp<ViewStyle> }) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const content = [styles.content, { paddingTop: insets.top + Spacing.three, paddingBottom: insets.bottom + (tabs ? 96 : Spacing.five) }, style];
   if (!scroll) return <View style={[{ flex: 1, backgroundColor: theme.background }, ...content]}>{children}</View>;
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: theme.background }} contentContainerStyle={content} keyboardShouldPersistTaps="handled" contentInsetAdjustmentBehavior="never">
-      {children}
-    </ScrollView>
+    <View style={{ flex: 1, backgroundColor: theme.background }}>
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={content} keyboardShouldPersistTaps="handled" contentInsetAdjustmentBehavior="never">
+        {children}
+      </ScrollView>
+      {fab === 'account' ? <AddFab href="/account/new" /> : fab ? <AddFab /> : null}
+    </View>
   );
 }
 

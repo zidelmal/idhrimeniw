@@ -209,6 +209,8 @@ const toTx = (r: TxRow): Transaction => ({
 
 export type TxFilter = {
   accountId?: string;
+  /** Any of these accounts (e.g. an expense paid from two accounts). */
+  accountIds?: string[];
   categoryId?: string;
   kind?: TxKind | 'transfer';
   text?: string;
@@ -225,6 +227,7 @@ export async function listTransactions(db: SQLiteDatabase, f: TxFilter = {}): Pr
   const where: string[] = [];
   const args: (string | number)[] = [];
   if (f.accountId) { where.push('account_id = ?'); args.push(f.accountId); }
+  if (f.accountIds?.length) { where.push(`account_id IN (${f.accountIds.map(() => '?').join(',')})`); args.push(...f.accountIds); }
   if (f.categoryId) { where.push('category_id = ?'); args.push(f.categoryId); }
   if (f.kind === 'transfer') where.push("kind IN ('transfer_out','transfer_in','fee')");
   else if (f.kind) { where.push('kind = ?'); args.push(f.kind); }

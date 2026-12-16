@@ -42,8 +42,8 @@ export default function Accounts() {
   );
 
   return (
-    <Screen tabs>
-      <ScreenHeader title={t('tab.accounts')} right={<Button label="＋" onPress={() => router.push('/account/new')} style={{ minHeight: 40, paddingHorizontal: 18 }} />} />
+    <Screen tabs fab={active.length > 0 ? 'account' : false}>
+      <ScreenHeader title={t('tab.accounts')} />
       {active.length === 0 ? (
         <EmptyState title={t('home.welcomeTitle')} body={t('home.welcomeBody')} action={<Button label={t('home.createAccount')} onPress={() => router.push('/account/new')} />} />
       ) : (

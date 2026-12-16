@@ -1,9 +1,10 @@
-import { router, Stack, useLocalSearchParams } from 'expo-router';
+import { Stack, useLocalSearchParams } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { goBack } from '@/lib/nav';
 import { useEffect, useState } from 'react';
 
 import { AccountPicker, AmountField, CategoryPicker, DateField, FormActions } from '@/components/pickers';
+import { TransferForm } from '@/components/transfer-form';
 import { Field, Screen, Segmented } from '@/components/ui';
 import { useAccounts, useCategories } from '@/db/hooks';
 import { addTransaction, deleteTransaction, getTransaction, updateTransaction } from '@/db/repo';
@@ -20,7 +21,7 @@ export default function TransactionForm() {
   const { data: accounts } = useAccounts();
   const { data: categories } = useCategories();
 
-  const [kind, setKind] = useState<'expense' | 'income'>(presetKind === 'income' ? 'income' : 'expense');
+  const [kind, setKind] = useState<'expense' | 'income' | 'transfer'>(presetKind === 'income' ? 'income' : presetKind === 'transfer' ? 'transfer' : 'expense');
   const [pickedAccount, setAccountId] = useState<string | null>(presetAccount ?? null);
   const [categoryId, setCategoryId] = useState<string | null>(null);
   const [amount, setAmount] = useState('');
@@ -49,6 +50,33 @@ export default function TransactionForm() {
   const accountId = pickedAccount ?? all[0]?.id ?? null;
   const account = all.find((a) => a.id === accountId);
 
+  // One screen for all three kinds: switching keeps the amount, account, date and note.
+  const selector = (
+    <Segmented<'expense' | 'income' | 'transfer'>
+      value={kind}
+      onChange={(k) => {
+        setKind(k);
+        if (k !== 'transfer') setCategoryId(null);
+      }}
+      options={[
+        { value: 'expense', label: t('op.expense') },
+        { value: 'income', label: t('op.income') },
+        // An existing operation can't change into a transfer.
+        ...(isNew ? [{ value: 'transfer' as const, label: t('op.transfer') }] : []),
+      ]}
+    />
+  );
+  if (kind === 'transfer') {
+    return (
+      <TransferForm
+        id="new"
+        header={selector}
+        initial={{ accountId: pickedAccount, amount, date, note }}
+        onCarry={(c) => { setAccountId(c.accountId); setAmount(c.amount); setDate(c.date); setNote(c.note); }}
+      />
+    );
+  }
+
   const save = async () => {
     setError(null);
     if (!account) return setError(t('op.noAccount'));
@@ -57,7 +85,7 @@ export default function TransactionForm() {
     if (!isValidISODate(date)) return setError(t('op.dateInvalid'));
     setSaving(true);
     try {
-      const input = { accountId: account.id, categoryId, kind, amount: minor, date, note };
+      const input = { accountId: account.id, categoryId, kind: kind as 'expense' | 'income', amount: minor, date, note };
       if (isNew) await addTransaction(db, input);
       else await updateTransaction(db, id, input);
       goBack();
@@ -78,20 +106,7 @@ export default function TransactionForm() {
   return (
     <Screen style={{ paddingTop: 16 }}>
       <Stack.Screen options={{ title: isNew ? t('op.new') : t('op.edit') }} />
-      <Segmented<'expense' | 'income' | 'transfer'>
-        value={kind}
-        onChange={(k) => {
-          if (k === 'transfer') return router.replace('/transfer/new');
-          setKind(k);
-          setCategoryId(null);
-        }}
-        options={[
-          { value: 'expense', label: t('op.expense') },
-          { value: 'income', label: t('op.income') },
-          // Transfers need two accounts, and an existing operation can't change into one.
-          ...(isNew && (accounts?.length ?? 0) > 1 ? [{ value: 'transfer' as const, label: t('op.transfer') }] : []),
-        ]}
-      />
+      {selector}
       <AmountField
         currency={account?.currency}
         label={`${t('common.amount')}${account ? ` (${account.currency})` : ''}`}
@@ -104,7 +119,7 @@ export default function TransactionForm() {
         style={{ fontSize: 28, fontWeight: '700' }}
       />
       <AccountPicker accounts={all} value={accountId} onChange={setAccountId} label={t('op.account')} />
-      <CategoryPicker categories={(categories ?? []).filter((c) => c.kind === kind)} value={categoryId} onChange={setCategoryId} label={t('op.category')} />
+      <CategoryPicker categories={(categories ?? []).filter((c) => c.kind === kind)} value={categoryId} onChange={setCategoryId} label={t('op.category')} createKind={kind} />
       <DateField label={t('common.date')} value={date} onChange={setDate} />
       <Field label={t('common.note')} value={note} onChangeText={setNote} placeholder={t('common.optional')} />
       <FormActions onSave={save} saving={saving} onCancel={() => goBack()} onDelete={isNew ? undefined : remove} />

@@ -68,7 +68,7 @@ export default function Home() {
   }
 
   return (
-    <Screen tabs>
+    <Screen tabs fab>
       <Card style={{ backgroundColor: theme.accent, borderColor: theme.accent }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
           <Txt variant="caption" style={{ color: theme.onAccent, opacity: 0.85 }}>{t('home.netWorth')}</Txt>
@@ -100,8 +100,6 @@ export default function Home() {
           }
         />
       ) : null}
-
-      <Button label={`＋ ${t('op.new')}`} onPress={() => router.push('/transaction/new')} />
 
       <Section title={t('home.thisMonth')}>
         <View style={{ flexDirection: 'row', gap: Spacing.two }}>

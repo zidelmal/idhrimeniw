@@ -72,6 +72,9 @@ export const en = {
   'op.income': 'Income',
   'op.transfer': 'Transfer',
   'op.account': 'Account',
+  'op.accounts': 'Accounts',
+  'op.allAccounts': 'All accounts',
+  'op.nAccounts': '{n} accounts',
   'op.category': 'Category',
   'op.noAccount': 'Create an account first.',
   'op.noResults': 'No operation matches.',
@@ -107,6 +110,7 @@ export const en = {
   // categories
   'cat.manage': 'Categories',
   'cat.new': 'New category',
+  'cat.quickAdd': '＋ New',
   'cat.edit': 'Edit category',
   'cat.expense': 'Expenses',
   'cat.income': 'Income',

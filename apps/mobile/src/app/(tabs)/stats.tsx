@@ -1,10 +1,11 @@
 import { useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
 
+import { Spacing } from '@/constants/theme';
 import { toMajor } from '@/engine/money';
 import { Donut, GroupedBars, Legend, LineChart, MiniBars } from '@/components/charts';
-import { categoryLabel, IconBadge } from '@/components/pickers';
-import { Banner, Card, EmptyState, Screen, ScreenHeader, Section, Segmented, Txt } from '@/components/ui';
+import { AccountMultiPicker, categoryLabel, IconBadge } from '@/components/pickers';
+import { Banner, Card, Chip, EmptyState, Screen, ScreenHeader, Section, Segmented, Txt } from '@/components/ui';
 import { useAccounts, useCategories, useRateBook, useStatTxs } from '@/db/hooks';
 import type { Category } from '@/db/types';
 import {
@@ -26,12 +27,20 @@ export default function Stats() {
   const { t, money, settings, locale } = useApp();
   const theme = useTheme();
   const main = settings.mainCurrency;
-  const { statTxs, txs } = useStatTxs();
+  const { statTxs: allStatTxs, txs: allTxs } = useStatTxs();
   const { data: accounts } = useAccounts(true);
   const { data: categories } = useCategories(true);
   const book = useRateBook();
   const [period, setPeriod] = useState<Period>('month');
   const [month, setMonth] = useState(currentMonth());
+  const [accountIds, setAccountIds] = useState<string[]>([]);
+  const [showFilters, setShowFilters] = useState(false);
+
+  // Account filter: statistics and net worth only look at the chosen accounts (none chosen = all).
+  const selected = useMemo(() => new Set(accountIds), [accountIds]);
+  const statTxs = useMemo(() => (accountIds.length ? allStatTxs.filter((x) => selected.has(x.accountId)) : allStatTxs), [allStatTxs, accountIds, selected]);
+  const txs = useMemo(() => (accountIds.length ? (allTxs ?? []).filter((x) => selected.has(x.accountId)) : allTxs), [allTxs, accountIds, selected]);
+  const scopedAccounts = useMemo(() => (accountIds.length ? (accounts ?? []).filter((a) => selected.has(a.id)) : (accounts ?? [])), [accounts, accountIds, selected]);
 
   const catMap = useMemo(() => new Map<string, Category>((categories ?? []).map((c) => [c.id, c])), [categories]);
 
@@ -69,10 +78,10 @@ export default function Stats() {
       expenseCats: byCategory(statTxs, 'expense', r, main, book),
       incomeCats: byCategory(statTxs, 'income', r, main, book),
       monthly: monthlySeries(statTxs, endMonth, months, main, book),
-      worth: netWorthSeries(accounts ?? [], txs ?? [], endMonth, Math.max(2, months), main, book),
+      worth: netWorthSeries(scopedAccounts, txs ?? [], endMonth, Math.max(2, months), main, book),
       daily: daysInRange(r) <= 93 ? dailyExpenses(statTxs, r, main, book) : null,
     };
-  }, [statTxs, txs, accounts, period, month, main, book]);
+  }, [statTxs, txs, scopedAccounts, period, month, main, book]);
 
   const { summary: s, prev } = model;
   const hasData = s.count > 0;
@@ -106,7 +115,7 @@ export default function Stats() {
   );
 
   return (
-    <Screen tabs>
+    <Screen tabs fab>
       <ScreenHeader title={t('stats.title')} />
       <Segmented<Period>
         value={period}
@@ -127,6 +136,17 @@ export default function Stats() {
           </Pressable>
         </View>
       ) : null}
+
+      <View style={{ gap: Spacing.two }}>
+        <View style={{ flexDirection: 'row' }}>
+          <Chip label={`${t('op.filters')}${accountIds.length ? ' · 1' : ''} ${showFilters ? '▲' : '▼'}`} selected={accountIds.length > 0} onPress={() => setShowFilters((v) => !v)} />
+        </View>
+        {showFilters ? (
+          <Card>
+            <AccountMultiPicker accounts={(accounts ?? []).filter((a) => !a.archived)} value={accountIds} onChange={setAccountIds} label={t('op.accounts')} />
+          </Card>
+        ) : null}
+      </View>
 
       {s.unconverted > 0 ? <Banner text={t('stats.unconverted', { count: s.unconverted })} /> : null}
 
