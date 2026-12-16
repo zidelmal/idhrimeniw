@@ -1,6 +1,3 @@
-/// <reference types="node" />
-import { DatabaseSync } from 'node:sqlite';
-
 import type { SQLiteDatabase } from 'expo-sqlite';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -8,6 +5,7 @@ import { RateBook } from '@/engine/fx';
 import { computeBalances } from '@/engine/balances';
 
 import { migrate } from '../schema';
+import { adapter } from './sqlite-adapter';
 import {
   addTransaction, addTransfer, createAccount, createCategory, deleteAccount, deleteCategory, deleteTransaction, eraseAll,
   exportAll, getSettings, getTransfer, importAll, listAccounts, listCategories, listFxRates, listTransactions,
@@ -17,28 +15,6 @@ import {
 let n = 0;
 // vi.mock is hoisted above the imports by vitest.
 vi.mock('expo-crypto', () => ({ randomUUID: () => `id-${++n}` }));
-
-/** Minimal async adapter so the real repository code runs against node's built-in SQLite. */
-function adapter(): SQLiteDatabase {
-  const db = new DatabaseSync(':memory:');
-  const a = {
-    execAsync: async (sql: string) => void db.exec(sql),
-    runAsync: async (sql: string, p: unknown[] = []) => void db.prepare(sql).run(...(p as never[])),
-    getAllAsync: async (sql: string, p: unknown[] = []) => db.prepare(sql).all(...(p as never[])),
-    getFirstAsync: async (sql: string, p: unknown[] = []) => db.prepare(sql).get(...(p as never[])) ?? null,
-    withTransactionAsync: async (fn: () => Promise<void>) => {
-      db.exec('BEGIN');
-      try {
-        await fn();
-        db.exec('COMMIT');
-      } catch (e) {
-        db.exec('ROLLBACK');
-        throw e;
-      }
-    },
-  };
-  return a as unknown as SQLiteDatabase;
-}
 
 let db: SQLiteDatabase;
 const acct = (name: string, currency: string, openingBalance = 0) =>

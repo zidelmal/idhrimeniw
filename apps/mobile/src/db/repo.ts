@@ -338,20 +338,39 @@ function validateTransfer(t: TransferInput, fromCur: string, toCur: string) {
   if (!isValidISODate(t.date)) throw new Error('Invalid date');
 }
 
-async function insertTransfer(db: SQLiteDatabase, transferId: string, t: TransferInput): Promise<void> {
+/**
+ * Writes the legs of a transfer. Existing legs (by kind) are updated in place so their ids stay stable:
+ * this keeps concurrent edits from several devices pointing at the same rows when syncing.
+ */
+async function writeTransfer(db: SQLiteDatabase, transferId: string, t: TransferInput): Promise<void> {
   const fromCur = await accountCurrency(db, t.fromAccountId);
   const toCur = await accountCurrency(db, t.toAccountId);
   validateTransfer(t, fromCur, toCur);
+  const existing = new Map(
+    (await db.getAllAsync<{ id: string; kind: TxKind }>('SELECT id, kind FROM transactions WHERE transfer_id = ?', [transferId])).map(
+      (r) => [r.kind, r.id] as const,
+    ),
+  );
   const created = nowISO();
-  const insert = (accountId: string, kind: TxKind, amount: number, currency: string) =>
-    db.runAsync(
-      `INSERT INTO transactions (id, account_id, category_id, kind, amount, currency, date, note, transfer_id, created_at)
-       VALUES (?, ?, NULL, ?, ?, ?, ?, ?, ?, ?)`,
-      [uid(), accountId, kind, amount, currency, t.date, t.note.trim(), transferId, created],
-    );
-  await insert(t.fromAccountId, 'transfer_out', -t.amountOut, fromCur);
-  await insert(t.toAccountId, 'transfer_in', t.amountIn, toCur);
-  if (t.fee && t.fee > 0) await insert(t.fromAccountId, 'fee', -t.fee, fromCur);
+  const write = async (accountId: string, kind: TxKind, amount: number, currency: string) => {
+    const id = existing.get(kind);
+    if (id) {
+      await db.runAsync(
+        'UPDATE transactions SET account_id = ?, kind = ?, amount = ?, currency = ?, date = ?, note = ? WHERE id = ?',
+        [accountId, kind, amount, currency, t.date, t.note.trim(), id],
+      );
+    } else {
+      await db.runAsync(
+        `INSERT INTO transactions (id, account_id, category_id, kind, amount, currency, date, note, transfer_id, created_at)
+         VALUES (?, ?, NULL, ?, ?, ?, ?, ?, ?, ?)`,
+        [uid(), accountId, kind, amount, currency, t.date, t.note.trim(), transferId, created],
+      );
+    }
+  };
+  await write(t.fromAccountId, 'transfer_out', -t.amountOut, fromCur);
+  await write(t.toAccountId, 'transfer_in', t.amountIn, toCur);
+  if (t.fee && t.fee > 0) await write(t.fromAccountId, 'fee', -t.fee, fromCur);
+  else if (existing.has('fee')) await db.runAsync('DELETE FROM transactions WHERE id = ?', [existing.get('fee')!]);
   if (fromCur !== toCur) {
     // The rate actually obtained also feeds the net-worth and statistics conversions.
     await upsertRateNoNotify(db, {
@@ -362,16 +381,13 @@ async function insertTransfer(db: SQLiteDatabase, transferId: string, t: Transfe
 
 export async function addTransfer(db: SQLiteDatabase, t: TransferInput): Promise<string> {
   const transferId = uid();
-  await db.withTransactionAsync(() => insertTransfer(db, transferId, t));
+  await db.withTransactionAsync(() => writeTransfer(db, transferId, t));
   notifyDataChanged();
   return transferId;
 }
 
 export async function updateTransfer(db: SQLiteDatabase, transferId: string, t: TransferInput): Promise<void> {
-  await db.withTransactionAsync(async () => {
-    await db.runAsync('DELETE FROM transactions WHERE transfer_id = ?', [transferId]);
-    await insertTransfer(db, transferId, t);
-  });
+  await db.withTransactionAsync(() => writeTransfer(db, transferId, t));
   notifyDataChanged();
 }
 
@@ -493,7 +509,7 @@ export async function importAll(db: SQLiteDatabase, data: BackupData): Promise<v
 export async function eraseAll(db: SQLiteDatabase): Promise<void> {
   await db.withTransactionAsync(async () => {
     await db.execAsync('DELETE FROM transactions; DELETE FROM exchange_rates; DELETE FROM accounts; DELETE FROM settings;');
-    await db.execAsync('DELETE FROM categories WHERE is_default = 0; UPDATE categories SET archived = 0;');
+    await db.execAsync('DELETE FROM categories WHERE is_default = 0; UPDATE categories SET archived = 0 WHERE archived = 1;');
   });
   notifyDataChanged();
 }
