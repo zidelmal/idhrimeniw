@@ -26,6 +26,7 @@ function Screens() {
         <Stack screenOptions={{ headerShown: false }}>
           <Stack.Protected guard={settings.onboarded}>
             <Stack.Screen name="(tabs)" />
+            <Stack.Screen name="account-detail/[id]" options={{ headerShown: true }} />
             <Stack.Screen name="account/[id]" options={{ ...modal, title: t('account.edit') }} />
             <Stack.Screen name="transaction/[id]" options={{ ...modal, title: t('op.edit') }} />
             <Stack.Screen name="transfer/[id]" options={{ ...modal, title: t('tr.edit') }} />
@@ -33,6 +34,7 @@ function Screens() {
             <Stack.Screen name="categories/[id]" options={{ ...modal, title: t('cat.edit') }} />
             <Stack.Screen name="rates" options={{ headerShown: true, title: t('rates.title') }} />
             <Stack.Screen name="converter" options={{ headerShown: true, title: t('conv.title') }} />
+            <Stack.Screen name="import" options={{ headerShown: true, title: t('imp.title') }} />
             <Stack.Screen name="backup" options={{ headerShown: true, title: t('bk.title') }} />
           </Stack.Protected>
           <Stack.Protected guard={!settings.onboarded}>

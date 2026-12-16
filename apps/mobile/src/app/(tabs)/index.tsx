@@ -4,7 +4,7 @@ import { useMemo, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
-import { IconBadge } from '@/components/pickers';
+import { CurrencyBreakdown, type CurrencyShare } from '@/components/currency-breakdown';
 import { maps, TxRow } from '@/components/tx-row';
 import { Banner, Button, Card, Divider, EmptyState, Screen, Section, Txt } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
@@ -28,6 +28,7 @@ export default function Home() {
   const today = todayISO();
   const db = useSQLiteContext();
   const [fetching, setFetching] = useState(false);
+  const [showCurrencies, setShowCurrencies] = useState(false);
 
   const fetchRates = async () => {
     setFetching(true);
@@ -52,8 +53,16 @@ export default function Home() {
     };
   }, [accounts, txs, statTxs, main, book, today]);
 
+  const shares: CurrencyShare[] = useMemo(
+    () =>
+      [...view.net.perCurrency.entries()]
+        .map(([currency, native]) => ({ currency, native, converted: currency === main ? native : book.convert(native, currency, main, today) }))
+        .sort((a, b) => (b.converted ?? -Infinity) - (a.converted ?? -Infinity)),
+    [view.net, main, book, today],
+  );
+
   const { accountMap, categoryMap } = maps(accounts, categories);
-  const recent = (txs ?? []).filter((x) => x.date <= today).slice(0, 5);
+  const recent = (txs ?? []).filter((x) => x.date <= today).slice(0, 8);
 
   if (!loading && (accounts?.length ?? 0) === 0) {
     return (
@@ -101,39 +110,22 @@ export default function Home() {
         />
       ) : null}
 
-      <Section title={t('home.thisMonth')}>
-        <View style={{ flexDirection: 'row', gap: Spacing.two }}>
-          <Card style={{ flex: 1 }}>
-            <Txt variant="caption" color="textSecondary">{t('home.income')}</Txt>
-            <Txt variant="amount" style={{ color: theme.positive }} adjustsFontSizeToFit numberOfLines={1}>{money(view.month.income, main)}</Txt>
-          </Card>
-          <Card style={{ flex: 1 }}>
-            <Txt variant="caption" color="textSecondary">{t('home.expenses')}</Txt>
-            <Txt variant="amount" style={{ color: theme.negative }} adjustsFontSizeToFit numberOfLines={1}>{money(view.month.expense, main)}</Txt>
-          </Card>
+      {shares.length > 1 ? (
+        <View>
+          <CurrencyBreakdown items={shares} main={main} expanded={showCurrencies} onToggle={() => setShowCurrencies((v) => !v)} />
         </View>
-      </Section>
+      ) : null}
 
-      <Section title={t('home.myAccounts')}>
-        <Card style={{ paddingVertical: Spacing.one }}>
-          {(accounts ?? []).map((a, i) => (
-            <View key={a.id}>
-              {i > 0 ? <Divider /> : null}
-              <Pressable
-                accessibilityRole="button"
-                onPress={() => router.push({ pathname: '/operations', params: { accountId: a.id } })}
-                style={{ flexDirection: 'row', alignItems: 'center', gap: Spacing.three, paddingVertical: 10 }}>
-                <IconBadge icon={a.icon} color={a.color} />
-                <View style={{ flex: 1 }}>
-                  <Txt style={{ fontWeight: '500' }} numberOfLines={1}>{a.name}</Txt>
-                  <Txt variant="caption" color="textSecondary">{t(`account.type.${a.type}`)} · {a.currency}</Txt>
-                </View>
-                <Txt variant="amount">{money(view.balances.get(a.id) ?? 0, a.currency)}</Txt>
-              </Pressable>
-            </View>
-          ))}
+      <View style={{ flexDirection: 'row', gap: Spacing.two }}>
+        <Card style={{ flex: 1, paddingVertical: 8, gap: 0 }}>
+          <Txt variant="caption" color="textSecondary">{t('home.income')} · {t('home.thisMonth').toLowerCase()}</Txt>
+          <Txt style={{ color: theme.positive, fontWeight: '700', fontVariant: ['tabular-nums'] }} adjustsFontSizeToFit numberOfLines={1}>{money(view.month.income, main)}</Txt>
         </Card>
-      </Section>
+        <Card style={{ flex: 1, paddingVertical: 8, gap: 0 }}>
+          <Txt variant="caption" color="textSecondary">{t('home.expenses')} · {t('home.thisMonth').toLowerCase()}</Txt>
+          <Txt style={{ color: theme.negative, fontWeight: '700', fontVariant: ['tabular-nums'] }} adjustsFontSizeToFit numberOfLines={1}>{money(view.month.expense, main)}</Txt>
+        </Card>
+      </View>
 
       <Section
         title={t('home.recent')}
@@ -146,7 +138,7 @@ export default function Home() {
           {recent.length === 0 ? <EmptyState title={t('common.empty')} /> : recent.map((tx, i) => (
             <View key={tx.id}>
               {i > 0 ? <Divider /> : null}
-              <TxRow tx={tx} accounts={accountMap} categories={categoryMap} />
+              <TxRow tx={tx} accounts={accountMap} categories={categoryMap} book={book} />
             </View>
           ))}
         </Card>

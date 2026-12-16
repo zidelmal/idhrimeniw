@@ -36,7 +36,7 @@ export function IconBadge({ icon, iconType = 'emoji', color, size = 40 }: { icon
   );
 }
 
-function Sheet({ visible, onClose, title, children }: { visible: boolean; onClose: () => void; title: string; children: React.ReactNode }) {
+export function Sheet({ visible, onClose, title, children }: { visible: boolean; onClose: () => void; title: string; children: React.ReactNode }) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   return (
@@ -159,7 +159,7 @@ export function ColorPicker({ value, onChange }: { value: string; onChange: (c: 
 }
 
 /** Row of one account inside a list: icon, name, currency, and a selection mark. */
-function AccountRow({ account, mark, onPress, check }: { account: Account; mark: boolean; onPress: () => void; check: 'radio' | 'box' }) {
+export function AccountRow({ account, mark, onPress, check }: { account: Account; mark: boolean; onPress: () => void; check: 'radio' | 'box' }) {
   const theme = useTheme();
   return (
     <Pressable accessibilityRole={check === 'radio' ? 'radio' : 'checkbox'} accessibilityState={{ checked: mark, selected: mark }} onPress={onPress} style={[styles.currencyRow, { gap: Spacing.three }]}>
@@ -199,39 +199,6 @@ export function AccountPicker({ accounts, value, onChange, label }: { accounts: 
             <AccountRow key={a.id} account={a} check="radio" mark={a.id === value} onPress={() => { onChange(a.id); setOpen(false); }} />
           ))}
         </ScrollView>
-      </Sheet>
-    </View>
-  );
-}
-
-/**
- * Multi-select account filter: one compact field that opens a checklist.
- * An empty selection means "all accounts".
- */
-export function AccountMultiPicker({ accounts, value, onChange, label }: { accounts: Account[]; value: string[]; onChange: (ids: string[]) => void; label: string }) {
-  const theme = useTheme();
-  const { t } = useApp();
-  const [open, setOpen] = useState(false);
-  const selected = accounts.filter((a) => value.includes(a.id));
-  const summary = selected.length === 0 ? t('op.allAccounts') : selected.length === 1 ? selected[0].name : t('op.nAccounts', { n: selected.length });
-  const toggle = (id: string) => onChange(value.includes(id) ? value.filter((x) => x !== id) : [...value, id]);
-  return (
-    <View style={{ gap: Spacing.one }}>
-      <Txt variant="caption" color="textSecondary">{label}</Txt>
-      <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={() => setOpen(true)} style={[styles.select, { backgroundColor: theme.card, borderColor: theme.border, justifyContent: 'space-between' }]}>
-        <Txt numberOfLines={1} style={{ flex: 1 }}>{summary}</Txt>
-        <Txt color="textSecondary">▾</Txt>
-      </Pressable>
-      <Sheet visible={open} onClose={() => setOpen(false)} title={label}>
-        <ScrollView contentContainerStyle={{ paddingHorizontal: Spacing.three, paddingBottom: Spacing.five, gap: Spacing.one }}>
-          {accounts.map((a) => (
-            <AccountRow key={a.id} account={a} check="box" mark={value.includes(a.id)} onPress={() => toggle(a.id)} />
-          ))}
-        </ScrollView>
-        <View style={{ flexDirection: 'row', gap: Spacing.two, paddingHorizontal: Spacing.three, paddingBottom: Spacing.four }}>
-          <Button label={t('op.reset')} variant="secondary" onPress={() => onChange([])} style={{ flex: 1 }} />
-          <Button label={t('common.done')} onPress={() => setOpen(false)} style={{ flex: 1 }} />
-        </View>
       </Sheet>
     </View>
   );
@@ -370,5 +337,87 @@ export function AmountField({ currency, onChangeText, value, ...rest }: Omit<Com
       />
       <CalculatorModal visible={open} initial={value} decimals={decimals} onUse={(v) => { commit(v); setOpen(false); }} onClose={() => setOpen(false)} />
     </>
+  );
+}
+
+export function CategoryRow({ label, icon, iconType, color, mark, onPress }: { label: string; icon: string; iconType?: 'emoji' | 'image'; color: string; mark: boolean; onPress: () => void }) {
+  const theme = useTheme();
+  return (
+    <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: mark }} onPress={onPress} style={[styles.currencyRow, { gap: Spacing.three }]}>
+      <IconBadge icon={icon} iconType={iconType} color={color} size={36} />
+      <Txt numberOfLines={1} style={{ flex: 1, fontWeight: '500' }}>{label}</Txt>
+      <View style={{ width: 24, height: 24, borderRadius: 7, borderWidth: 2, borderColor: mark ? theme.accent : theme.border, backgroundColor: mark ? theme.accent : 'transparent', alignItems: 'center', justifyContent: 'center' }}>
+        {mark ? <Svg width={14} height={14} viewBox="0 0 24 24" fill="none" stroke={theme.onAccent} strokeWidth={3.5} strokeLinecap="round" strokeLinejoin="round"><Path d="M5 12l5 5 9-10" /></Svg> : null}
+      </View>
+    </Pressable>
+  );
+}
+
+/** A small centered window over a dimmed page: tap outside or the cross to close. Saves the room an inline panel would take. */
+export function Popup({ visible, onClose, title, children, footer }: { visible: boolean; onClose: () => void; title: string; children: React.ReactNode; footer?: React.ReactNode }) {
+  const theme = useTheme();
+  return (
+    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
+      <View style={{ flex: 1, justifyContent: 'center', padding: Spacing.three }}>
+        <Pressable accessibilityLabel={title} accessibilityRole="button" onPress={onClose} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.5)' }} />
+        <View style={{ maxHeight: '78%', width: '100%', maxWidth: 440, alignSelf: 'center', borderRadius: Radius.lg, borderWidth: 1, borderColor: theme.border, backgroundColor: theme.card, paddingTop: Spacing.three, overflow: 'hidden' }}>
+          <View style={styles.sheetHeader}>
+            <Txt variant="headline">{title}</Txt>
+            <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={onClose} hitSlop={12}>
+              <Txt color="accent" style={{ fontWeight: '600' }}>✕</Txt>
+            </Pressable>
+          </View>
+          <ScrollView contentContainerStyle={{ paddingBottom: Spacing.two }} keyboardShouldPersistTaps="handled">{children}</ScrollView>
+          {footer ? <View style={{ flexDirection: 'row', gap: Spacing.two, padding: Spacing.three }}>{footer}</View> : null}
+        </View>
+      </View>
+    </Modal>
+  );
+}
+
+/** Which accounts (and categories) a list or chart looks at, in one popup. Nothing ticked means "all". */
+export function FilterPopup({
+  visible, onClose, accounts, accountIds, onAccounts, categories, categoryIds, onCategories, noneId,
+}: {
+  visible: boolean;
+  onClose: () => void;
+  accounts: Account[];
+  accountIds: string[];
+  onAccounts: (ids: string[]) => void;
+  categories?: Category[];
+  categoryIds?: string[];
+  onCategories?: (ids: string[]) => void;
+  noneId?: string;
+}) {
+  const { t } = useApp();
+  const toggle = (list: string[], id: string) => (list.includes(id) ? list.filter((x) => x !== id) : [...list, id]);
+  const showCategories = !!categories && !!categoryIds && !!onCategories;
+  return (
+    <Popup
+      visible={visible}
+      onClose={onClose}
+      title={t('op.filters')}
+      footer={
+        <>
+          <Button label={t('op.reset')} variant="secondary" onPress={() => { onAccounts([]); onCategories?.([]); }} style={{ flex: 1 }} />
+          <Button label={t('common.done')} onPress={onClose} style={{ flex: 1 }} />
+        </>
+      }>
+      <View style={{ paddingHorizontal: Spacing.three, gap: 2 }}>
+        <Txt variant="caption" color="textSecondary">{t('op.accounts')}</Txt>
+        {accounts.map((a) => (
+          <AccountRow key={a.id} account={a} check="box" mark={accountIds.includes(a.id)} onPress={() => onAccounts(toggle(accountIds, a.id))} />
+        ))}
+        {showCategories ? (
+          <>
+            <Txt variant="caption" color="textSecondary" style={{ marginTop: Spacing.three }}>{t('op.categories')}</Txt>
+            {categories.map((c) => (
+              <CategoryRow key={c.id} label={categoryLabel(c, t)} icon={c.icon} iconType={c.iconType} color={c.color} mark={categoryIds.includes(c.id)} onPress={() => onCategories(toggle(categoryIds, c.id))} />
+            ))}
+            {noneId ? <CategoryRow label={t('common.uncategorized')} icon="❔" color="#8e8e93" mark={categoryIds.includes(noneId)} onPress={() => onCategories(toggle(categoryIds, noneId))} /> : null}
+          </>
+        ) : null}
+      </View>
+    </Popup>
   );
 }

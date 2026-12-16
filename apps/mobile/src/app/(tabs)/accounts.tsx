@@ -1,45 +1,69 @@
 import { router } from 'expo-router';
-import { useSQLiteContext } from 'expo-sqlite';
 import { useMemo } from 'react';
-import { View } from 'react-native';
+import { Pressable, View } from 'react-native';
 
 import { IconBadge } from '@/components/pickers';
-import { Button, Card, Divider, EmptyState, Row, Screen, ScreenHeader, Section, Txt } from '@/components/ui';
-import { useAccounts, useStatTxs } from '@/db/hooks';
+import { Button, Card, EmptyState, Screen, ScreenHeader, Section, Txt } from '@/components/ui';
+import { useAccounts, useRateBook, useStatTxs } from '@/db/hooks';
+import type { Account } from '@/db/types';
 import { computeBalances } from '@/engine/balances';
-import { todayISO } from '@/lib/dates';
+import { monthRange, summarize } from '@/engine/stats';
+import { useTheme } from '@/hooks/use-theme';
+import { currentMonth, todayISO } from '@/lib/dates';
 import { useApp } from '@/providers/app-provider';
 
 export default function Accounts() {
-  const { t, money } = useApp();
+  const { t, money, settings } = useApp();
+  const theme = useTheme();
+  const main = settings.mainCurrency;
   const { data } = useAccounts(true);
-  const { txs } = useStatTxs();
-  useSQLiteContext();
-  const balances = useMemo(() => computeBalances(data ?? [], txs ?? [], todayISO()), [data, txs]);
+  const { txs, statTxs } = useStatTxs();
+  const book = useRateBook();
+  const today = todayISO();
+  const balances = useMemo(() => computeBalances(data ?? [], txs ?? [], today), [data, txs, today]);
+  const month = useMemo(() => {
+    const range = monthRange(currentMonth());
+    const out = new Map<string, { income: number; expense: number }>();
+    for (const a of data ?? []) out.set(a.id, summarize(statTxs.filter((x) => x.accountId === a.id), range, a.currency, book));
+    return out;
+  }, [data, statTxs, book]);
   const active = (data ?? []).filter((a) => !a.archived);
   const archived = (data ?? []).filter((a) => a.archived);
 
-  const list = (items: typeof active) => (
-    <Card style={{ paddingVertical: 4 }}>
-      {items.map((a, i) => (
-        <View key={a.id}>
-          {i > 0 ? <Divider /> : null}
-          <Row
-            title={a.name}
-            subtitle={`${t(`account.type.${a.type}`)} · ${a.currency}`}
-            left={<IconBadge icon={a.icon} color={a.color} />}
-            right={
-              <View style={{ alignItems: 'flex-end', gap: 2 }}>
-                <Txt variant="amount">{money(balances.get(a.id) ?? 0, a.currency)}</Txt>
-                <Txt variant="caption" color="accent" onPress={() => router.push(`/account/${a.id}`)}>{t('common.edit')}</Txt>
-              </View>
-            }
-            onPress={() => router.push({ pathname: '/operations', params: { accountId: a.id } })}
-          />
+  const card = (a: Account) => {
+    const balance = balances.get(a.id) ?? 0;
+    const m = month.get(a.id);
+    const equivalent = a.currency === main ? null : book.convert(balance, a.currency, main, today);
+    return (
+      <Card key={a.id} style={{ gap: 10 }}>
+        <Pressable accessibilityRole="button" accessibilityLabel={`${t('acc.open')} ${a.name}`} onPress={() => router.push(`/account-detail/${a.id}`)} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+          <IconBadge icon={a.icon} color={a.color} />
+          <View style={{ flex: 1 }}>
+            <Txt style={{ fontWeight: '600' }} numberOfLines={1}>{a.name}</Txt>
+            <Txt variant="caption" color="textSecondary">{t(`account.type.${a.type}`)} · {a.currency}</Txt>
+          </View>
+          <View style={{ alignItems: 'flex-end' }}>
+            <Txt variant="amount">{money(balance, a.currency)}</Txt>
+            {equivalent !== null ? <Txt variant="caption" color="textSecondary">{`≈ ${money(equivalent, main)}`}</Txt> : null}
+          </View>
+        </Pressable>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+            <Txt variant="caption" style={{ color: theme.negative, fontWeight: '600' }}>{`-${money(m?.expense ?? 0, a.currency)}`}</Txt>
+            <Txt variant="caption" style={{ color: theme.positive, fontWeight: '600' }}>{`+${money(m?.income ?? 0, a.currency)}`}</Txt>
+            <Txt variant="caption" color="textSecondary">{t('acc.thisMonth')}</Txt>
+          </View>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`${t('acc.edit')} ${a.name}`}
+            onPress={() => router.push(`/account/${a.id}`)}
+            style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 7, borderRadius: 999, borderWidth: 1, borderColor: theme.accent }}>
+            <Txt variant="caption" style={{ color: theme.accent, fontWeight: '700' }}>✎  {t('acc.edit')}</Txt>
+          </Pressable>
         </View>
-      ))}
-    </Card>
-  );
+      </Card>
+    );
+  };
 
   return (
     <Screen tabs fab={active.length > 0 ? 'account' : false}>
@@ -47,9 +71,9 @@ export default function Accounts() {
       {active.length === 0 ? (
         <EmptyState title={t('home.welcomeTitle')} body={t('home.welcomeBody')} action={<Button label={t('home.createAccount')} onPress={() => router.push('/account/new')} />} />
       ) : (
-        list(active)
+        active.map(card)
       )}
-      {archived.length ? <Section title={t('account.archived')}>{list(archived)}</Section> : null}
+      {archived.length ? <Section title={t('account.archived')}>{archived.map(card)}</Section> : null}
     </Screen>
   );
 }

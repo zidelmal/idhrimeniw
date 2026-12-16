@@ -207,11 +207,17 @@ const toTx = (r: TxRow): Transaction => ({
   currency: r.currency, date: r.date, note: r.note, transferId: r.transfer_id, createdAt: r.created_at,
 });
 
+export const NO_CATEGORY = '__none__';
+
 export type TxFilter = {
   accountId?: string;
   /** Any of these accounts (e.g. an expense paid from two accounts). */
   accountIds?: string[];
   categoryId?: string;
+  /** Any of these categories; NO_CATEGORY stands for operations without one. */
+  categoryIds?: string[];
+  /** Only operations in this currency. */
+  currency?: string;
   kind?: TxKind | 'transfer';
   text?: string;
   from?: string;
@@ -229,6 +235,14 @@ export async function listTransactions(db: SQLiteDatabase, f: TxFilter = {}): Pr
   if (f.accountId) { where.push('account_id = ?'); args.push(f.accountId); }
   if (f.accountIds?.length) { where.push(`account_id IN (${f.accountIds.map(() => '?').join(',')})`); args.push(...f.accountIds); }
   if (f.categoryId) { where.push('category_id = ?'); args.push(f.categoryId); }
+  if (f.categoryIds?.length) {
+    const ids = f.categoryIds.filter((x) => x !== NO_CATEGORY);
+    const parts: string[] = [];
+    if (ids.length) { parts.push(`category_id IN (${ids.map(() => '?').join(',')})`); args.push(...ids); }
+    if (ids.length !== f.categoryIds.length) parts.push('category_id IS NULL');
+    where.push(`(${parts.join(' OR ')})`);
+  }
+  if (f.currency) { where.push('currency = ?'); args.push(f.currency); }
   if (f.kind === 'transfer') where.push("kind IN ('transfer_out','transfer_in','fee')");
   else if (f.kind) { where.push('kind = ?'); args.push(f.kind); }
   if (f.text?.trim()) {
@@ -346,7 +360,7 @@ function validateTransfer(t: TransferInput, fromCur: string, toCur: string) {
  * Writes the legs of a transfer. Existing legs (by kind) are updated in place so their ids stay stable:
  * this keeps concurrent edits from several devices pointing at the same rows when syncing.
  */
-async function writeTransfer(db: SQLiteDatabase, transferId: string, t: TransferInput): Promise<void> {
+export async function writeTransfer(db: SQLiteDatabase, transferId: string, t: TransferInput): Promise<void> {
   const fromCur = await accountCurrency(db, t.fromAccountId);
   const toCur = await accountCurrency(db, t.toAccountId);
   validateTransfer(t, fromCur, toCur);

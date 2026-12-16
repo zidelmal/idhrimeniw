@@ -86,6 +86,8 @@ export default function Settings() {
           <Divider />
           <Row title={t('set.backup')} right={<Txt color="textSecondary">›</Txt>} onPress={() => router.push('/backup')} />
           <Divider />
+          <Row title={t('set.importCsv')} right={<Txt color="textSecondary">›</Txt>} onPress={() => router.push('/import')} />
+          <Divider />
           <Row title={t('set.exportCsv')} right={<Txt color="textSecondary">›</Txt>} onPress={exportCsv} />
           <Divider />
           <Row title={t('set.erase')} right={<Txt color="negative">›</Txt>} onPress={erase} />

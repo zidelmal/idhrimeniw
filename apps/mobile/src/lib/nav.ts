@@ -5,3 +5,11 @@ export function goBack() {
   if (router.canGoBack()) router.back();
   else router.replace('/');
 }
+
+let stamp = 0;
+
+/** A new value on every call: lets the same filter be sent to Operations again after it was changed there. */
+export function nextStamp(): string {
+  stamp += 1;
+  return String(stamp);
+}

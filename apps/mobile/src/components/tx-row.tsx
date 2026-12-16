@@ -1,14 +1,15 @@
 import { router } from 'expo-router';
-
+import { View } from 'react-native';
 
 import { IconBadge, categoryLabel } from '@/components/pickers';
 import { Row, Txt } from '@/components/ui';
 import type { Account, Category, Transaction } from '@/db/types';
+import type { RateBook } from '@/engine/fx';
 import { useTheme } from '@/hooks/use-theme';
 import { useApp } from '@/providers/app-provider';
 
-export function TxRow({ tx, accounts, categories }: { tx: Transaction; accounts: Map<string, Account>; categories: Map<string, Category> }) {
-  const { t, money } = useApp();
+export function TxRow({ tx, accounts, categories, book, onOpen }: { tx: Transaction; accounts: Map<string, Account>; categories: Map<string, Category>; book?: RateBook; /** Replaces the default navigation, e.g. to close a window first. */ onOpen?: (path: string) => void }) {
+  const { t, money, settings } = useApp();
   const theme = useTheme();
   const account = accounts.get(tx.accountId);
   const cat = tx.categoryId ? categories.get(tx.categoryId) : undefined;
@@ -18,6 +19,9 @@ export function TxRow({ tx, accounts, categories }: { tx: Transaction; accounts:
     tx.kind === 'fee' ? t('common.fees') : isTransfer ? t('op.transfer') : cat ? categoryLabel(cat, t) : t('common.uncategorized');
   const parts = [account?.name, tx.date, tx.note].filter(Boolean);
   const color = tx.amount >= 0 ? theme.positive : theme.negative;
+
+  // Operations in another currency also show what they were worth in the main one, at the rate of their date.
+  const equivalent = book && tx.currency !== settings.mainCurrency ? book.convert(Math.abs(tx.amount), tx.currency, settings.mainCurrency, tx.date) : null;
 
   const left = isTransfer ? (
     <IconBadge icon={tx.kind === 'fee' ? '🧾' : '🔁'} color="#5856d6" />
@@ -30,10 +34,17 @@ export function TxRow({ tx, accounts, categories }: { tx: Transaction; accounts:
       title={title}
       subtitle={parts.join(' · ')}
       left={left}
-      right={<Txt variant="amount" style={{ color }}>{`${tx.amount > 0 ? '+' : ''}${money(tx.amount, tx.currency)}`}</Txt>}
-      onPress={() =>
-        tx.transferId ? router.push(`/transfer/${tx.transferId}`) : router.push(`/transaction/${tx.id}`)
+      right={
+        <View style={{ alignItems: 'flex-end' }}>
+          <Txt variant="amount" style={{ color }}>{`${tx.amount > 0 ? '+' : ''}${money(tx.amount, tx.currency)}`}</Txt>
+          {equivalent !== null ? <Txt variant="caption" color="textSecondary">{`≈ ${money(equivalent, settings.mainCurrency)}`}</Txt> : null}
+        </View>
       }
+      onPress={() => {
+        const path = tx.transferId ? `/transfer/${tx.transferId}` : `/transaction/${tx.id}`;
+        if (onOpen) onOpen(path);
+        else router.push(path as never);
+      }}
     />
   );
 }

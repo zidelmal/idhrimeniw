@@ -45,3 +45,23 @@ export async function pickTextFile(): Promise<string | null> {
   if (res.canceled) return null;
   return await res.result.text();
 }
+
+/** Lets the user pick any file and returns its bytes (null if cancelled). */
+export async function pickBinaryFile(): Promise<Uint8Array | null> {
+  if (Platform.OS === 'web') {
+    return new Promise((resolve) => {
+      const input = document.createElement('input');
+      input.type = 'file';
+      input.onchange = () => {
+        const f = input.files?.[0];
+        if (!f) return resolve(null);
+        f.arrayBuffer().then((b) => resolve(new Uint8Array(b)), () => resolve(null));
+      };
+      input.oncancel = () => resolve(null);
+      input.click();
+    });
+  }
+  const res = await File.pickFileAsync({});
+  if (res.canceled) return null;
+  return new Uint8Array(await res.result.arrayBuffer());
+}
