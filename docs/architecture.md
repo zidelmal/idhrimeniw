@@ -50,8 +50,23 @@ without changing how the app works today (schema v2, `db/schema.ts`, `db/sync.ts
 
 ## Privacy
 
-No analytics, no ads, no accounts. The only network call is the optional, user-triggered rate suggestion
-(sends two currency codes to the Frankfurter API). Backups are encrypted locally (PBKDF2-SHA256 → AES-256-GCM).
+No analytics, no ads, no accounts. The only network calls are exchange-rate lookups, and they only happen when the user
+taps "Update rates" / "Fetch online" or turns on the opt-in "Update automatically" setting (off by default, at most twice a
+day). A request carries just the main currency code in the URL (plus the usual IP address any HTTP request reveals).
+Backups are encrypted locally (PBKDF2-SHA256 → AES-256-GCM).
+
+## Online exchange rates
+
+`lib/rate-fetch.ts` tries free, key-less sources in order: fawazahmed0/currency-api on jsDelivr, its Cloudflare mirror, then
+the ExchangeRate-API open endpoint (attribution shown on the rates screen). Frankfurter (ECB) was dropped: it does not
+cover currencies such as DZD or QAR. One request per refresh returns every rate against the main currency.
+
+- Pure logic lives in `engine/rate-feed.ts` (parsing, planning, row building); `lib/refresh-rates.ts` wires it to the database.
+- Only currencies used by accounts are stored, as `1 main = r quote` rows with source `api`, dated with the provider's date.
+- **User rates win.** A pair whose latest stored rate is `manual` or comes from a `transfer` is skipped, and the UI says so:
+  sources publish indicative official rates, which can be far from what a user actually gets (parallel markets,
+  exchange offices). Deleting the manual rate lets online updates take over again.
+- Failures are silent for the automatic path and reported on demand; stored rates keep working offline.
 
 ## Adding a language
 

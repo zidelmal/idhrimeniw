@@ -10,7 +10,7 @@ No account, no server, no subscription — your data stays on your phone.
 - Transfers between accounts — the exchange rate is **required** when currencies differ; optional fees
 - Dashboard: total wealth converted into your main currency, month summary, accounts, recent operations
 - Statistics: income vs expenses, savings rate, spending by category, monthly trend, wealth over time, daily spending
-- Exchange rates: manual, automatically learned from transfers, optional online suggestion (Frankfurter / ECB)
+- Exchange rates: manual, automatically learned from transfers, optional online update (free sources, ~340 currencies incl. DZD/QAR); your own rates are never overwritten
 - Search and filters (account, category, dates, amounts, notes)
 - Encrypted backup/restore (AES-256-GCM), CSV export, app lock (biometrics / device code), dark mode
 - French and English (Arabic later: one more dictionary file + enabling the right-to-left layout switch)
