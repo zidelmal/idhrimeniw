@@ -23,6 +23,31 @@
 | `app/` | Expo Router screens: `(tabs)` + modal forms. |
 | `components/` | UI kit, pickers, charts (`react-native-svg`). |
 
+## Sync readiness (local half, no server yet)
+
+The app stays offline-first; the database is already prepared so that an optional, paid cloud sync can be added later
+without changing how the app works today (schema v2, `db/schema.ts`, `db/sync.ts`).
+
+- **Identity.** All ids are UUIDs, generated on-device. Balances are derived from operations, never stored, so two
+  devices can never disagree about a balance, only about rows.
+- **`updated_at`** (UTC, millisecond ISO string) on accounts, categories, operations and rates drives last-writer-wins
+  conflict resolution. Built-in categories are seeded at the epoch so any real edit beats the seed.
+- **Triggers do the bookkeeping** (insert/update/delete on those four tables), so no write path can forget it:
+  they stamp `updated_at`, append to the `change_log` outbox and, on delete, record a row in `tombstones`.
+  Live tables never contain deleted rows, so no query needs a `deleted_at` filter.
+- **Outbox API** (`db/sync.ts`): `getPendingChanges` returns one entry per changed row with its latest state (or a
+  deletion), `acknowledgeChanges(cursor)` drops what the server has stored. Editing a row ten times offline sends it once.
+- **Remote changes** are applied with `sync_meta.applying_remote = '1'` and their own `updated_at`, so they are not
+  reported back as local edits.
+- **`device_id`** lives in `sync_meta`, not in `settings`, so it is never exported in a backup: restoring a backup on a
+  new phone cannot clone another device's identity.
+- **Transfers** edit their legs in place (stable ids). A sync engine must treat the legs sharing a `transfer_id` as one
+  unit (apply the group whose newest `updated_at` wins) so concurrent edits cannot mix legs from two versions.
+- **Restore / erase** delete rows through the same triggers, so they propagate as deletions; restoring the same ids
+  clears their tombstones.
+- Not done yet: the server, authentication, the pull side (applying remote changes), tombstone pruning once every device
+  has acknowledged, and end-to-end encryption of the payloads (the sync format should be an encrypted change record).
+
 ## Privacy
 
 No analytics, no ads, no accounts. The only network call is the optional, user-triggered rate suggestion
