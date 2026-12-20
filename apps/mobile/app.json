@@ -20,7 +20,7 @@
       },
       "predictiveBackGestureEnabled": false,
       "package": "app.idhrimeniw.mobile",
-      "versionCode": 2
+      "versionCode": 3
     },
     "web": {
       "output": "server",
