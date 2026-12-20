@@ -6,7 +6,9 @@ import { Banner, Button, Card, Field, Screen, Txt } from '@/components/ui';
 import { exportAll, importAll, type BackupData } from '@/db/repo';
 import { decryptBackup, encryptBackup } from '@/engine/backup-crypto';
 import { confirm, showError } from '@/lib/errors';
-import { pickTextFile, randomBytes, shareTextFile } from '@/lib/files';
+import { todayISO } from '@/lib/dates';
+import { forgetBackupFolder, pickTextFile, randomBytes, saveBackupFile, shareTextFile } from '@/lib/files';
+import { backupFileName } from '@/engine/backup-file';
 import { useApp } from '@/providers/app-provider';
 
 export default function Backup() {
@@ -32,13 +34,25 @@ export default function Backup() {
     }
   };
 
+  const encrypted = async () => encryptBackup(JSON.stringify(await exportAll(db)), pass, randomBytes);
+
   const doExport = () =>
     run(async () => {
-      const data = await exportAll(db);
-      const file = encryptBackup(JSON.stringify(data), pass, randomBytes);
-      await shareTextFile(`idhrimeniw-${new Date().toISOString().slice(0, 10)}.idhbak`, file, 'application/json');
+      const saved = await saveBackupFile(await encrypted(), todayISO());
+      if (saved) setMsg(t('bk.savedTo', { name: saved.name, folder: saved.folder }));
+    });
+
+  const doShare = () =>
+    run(async () => {
+      await shareTextFile(backupFileName(todayISO()), await encrypted(), 'application/json');
       setMsg(t('bk.done'));
     });
+
+  const changeFolder = async () => {
+    await forgetBackupFolder();
+    setMsg(t('bk.folderReset'));
+    setError(null);
+  };
 
   const doRestore = () =>
     run(async () => {
@@ -63,8 +77,11 @@ export default function Backup() {
       <Card>
         <Field label={t('bk.passphrase')} value={pass} onChangeText={setPass} secureTextEntry autoCapitalize="none" autoCorrect={false} error={error} />
         <Button label={busy ? t('bk.working') : t('bk.export')} onPress={doExport} loading={busy} />
+        <Button label={t('bk.share')} variant="secondary" onPress={doShare} disabled={busy} />
         <Button label={t('bk.restore')} variant="secondary" onPress={doRestore} disabled={busy} />
       </Card>
+      <Txt variant="caption" color="textSecondary">{t('bk.folderHint')}</Txt>
+      <Button label={t('bk.changeFolder')} variant="ghost" onPress={changeFolder} disabled={busy} />
       {msg ? <Banner text={msg} /> : null}
     </Screen>
   );

@@ -530,8 +530,9 @@ export async function importAll(db: SQLiteDatabase, data: BackupData): Promise<v
     throw new Error('Invalid backup content');
   }
   const accountIds = new Set(data.accounts.map((a) => a.id));
+  const categoryIds = new Set((data.categories ?? []).map((c) => c.id));
   for (const t of data.transactions) {
-    if (!accountIds.has(t.accountId) || !Number.isSafeInteger(t.amount) || !isValidISODate(t.date)) {
+    if (!accountIds.has(t.accountId) || (t.categoryId !== null && !categoryIds.has(t.categoryId)) || !Number.isSafeInteger(t.amount) || !isValidISODate(t.date)) {
       throw new Error('Backup contains inconsistent operations');
     }
   }
