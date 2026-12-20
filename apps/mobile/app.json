@@ -19,7 +19,8 @@
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "app.idhrimeniw.mobile"
+      "package": "app.idhrimeniw.mobile",
+      "versionCode": 2
     },
     "web": {
       "output": "server",
@@ -39,6 +40,14 @@
       "expo-secure-store",
       "expo-localization",
       "expo-sharing",
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/images/android-icon-monochrome.png",
+          "color": "#0B4378",
+          "enableRemoteNotifications": false
+        }
+      ],
       [
         "expo-local-authentication",
         {

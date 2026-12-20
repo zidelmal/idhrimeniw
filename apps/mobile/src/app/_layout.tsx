@@ -7,6 +7,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AutoRates } from '@/components/auto-rates';
 import { DialogHost } from '@/components/dialog-host';
 import { LockGate } from '@/components/lock-gate';
+import { RemindersSync } from '@/components/reminders-sync';
 import { Colors } from '@/constants/theme';
 import { migrate } from '@/db/schema';
 import { AppProvider, useApp } from '@/providers/app-provider';
@@ -35,6 +36,7 @@ function Screens() {
             <Stack.Screen name="rates" options={{ headerShown: true, title: t('rates.title') }} />
             <Stack.Screen name="converter" options={{ headerShown: true, title: t('conv.title') }} />
             <Stack.Screen name="import" options={{ headerShown: true, title: t('imp.title') }} />
+            <Stack.Screen name="reminders" options={{ headerShown: true, title: t('rem.title') }} />
             <Stack.Screen name="backup" options={{ headerShown: true, title: t('bk.title') }} />
           </Stack.Protected>
           <Stack.Protected guard={!settings.onboarded}>
@@ -43,6 +45,7 @@ function Screens() {
         </Stack>
       </LockGate>
       <AutoRates />
+      <RemindersSync />
       <DialogHost />
     </ThemeProvider>
   );

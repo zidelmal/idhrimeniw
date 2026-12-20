@@ -1,4 +1,5 @@
 import type { Minor } from '@/engine/money';
+import type { Reminder } from '@/engine/reminders';
 import type { TxKind } from '@/engine/stats';
 
 export type AccountType = 'checking' | 'savings' | 'cash' | 'card' | 'investment' | 'other';
@@ -64,6 +65,8 @@ export type Settings = {
   autoRates: boolean;
   /** ISO timestamp of the last successful online refresh. */
   ratesFetchedAt: string | null;
+  /** Daily reminders to record the day's operations (local notifications; nothing leaves the phone). */
+  reminders: Reminder[];
   /** Last currencies used in the converter (null = pick sensible defaults). */
   converterFrom: string | null;
   converterTo: string | null;
@@ -77,6 +80,7 @@ export const DEFAULT_SETTINGS: Settings = {
   onboarded: false,
   autoRates: false,
   ratesFetchedAt: null,
+  reminders: [],
   converterFrom: null,
   converterTo: null,
 };

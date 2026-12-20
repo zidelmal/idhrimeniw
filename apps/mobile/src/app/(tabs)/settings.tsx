@@ -7,6 +7,7 @@ import { CurrencyPicker, categoryLabel } from '@/components/pickers';
 import { Card, Divider, Row, Screen, ScreenHeader, Section, Segmented, Txt } from '@/components/ui';
 import { eraseAll, listAccounts, listCategories, listTransactions } from '@/db/repo';
 import { toCsv } from '@/engine/csv';
+import { cleanReminders } from '@/engine/reminders';
 import { toDecimalString } from '@/engine/money';
 import { confirm, showError } from '@/lib/errors';
 import { shareTextFile } from '@/lib/files';
@@ -17,6 +18,9 @@ export default function Settings() {
   const db = useSQLiteContext();
   const { t, settings, update } = useApp();
   const theme = useTheme();
+
+  const active = cleanReminders(settings.reminders).filter((r) => r.on);
+  const reminderSummary = active.length ? active.map((r) => r.time).join(' · ') : t('rem.summaryOff');
 
   const toggleLock = async (on: boolean) => {
     if (on) {
@@ -81,6 +85,8 @@ export default function Settings() {
           <Row title={t('cat.manage')} right={<Txt color="textSecondary">›</Txt>} onPress={() => router.push('/categories')} />
           <Divider />
           <Row title={t('conv.title')} right={<Txt color="textSecondary">›</Txt>} onPress={() => router.push('/converter')} />
+          <Divider />
+          <Row title={t('rem.row')} subtitle={reminderSummary} right={<Txt color="textSecondary">›</Txt>} onPress={() => router.push('/reminders')} />
           <Divider />
           <Row title={t('rates.title')} right={<Txt color="textSecondary">›</Txt>} onPress={() => router.push('/rates')} />
           <Divider />
