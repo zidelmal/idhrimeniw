@@ -20,8 +20,9 @@ async function ensureChannel(name: string): Promise<void> {
   if (Platform.OS !== 'android') return;
   // The channel must exist before the permission prompt can appear on Android 13+.
   // The lint plugin cannot see enums behind the package's `export *`; the type checker can.
+  // Expo Go on Android cannot create channels (it rejects the call): carry on, the default channel is used then.
   // eslint-disable-next-line import/namespace
-  await Notifications.setNotificationChannelAsync(CHANNEL, { name, importance: Notifications.AndroidImportance.DEFAULT });
+  await Notifications.setNotificationChannelAsync(CHANNEL, { name, importance: Notifications.AndroidImportance.DEFAULT }).catch(() => undefined);
 }
 
 export async function getPermission(): Promise<PermissionState> {

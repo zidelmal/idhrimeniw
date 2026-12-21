@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { AppState, Pressable, Switch, View } from 'react-native';
+import { useEffect, useRef, useState, type ComponentRef } from 'react';
+import { AppState, Platform, Pressable, ScrollView, Switch, View } from 'react-native';
 
 import { Popup } from '@/components/pickers';
 import { Button, Card, Divider, Screen, Section, Txt } from '@/components/ui';
@@ -63,7 +63,7 @@ export default function Reminders() {
                 {i > 0 ? <Divider /> : null}
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10 }}>
                   <Pressable accessibilityRole="button" accessibilityLabel={t('rem.changeTime')} onPress={() => setEditing(r.id)} style={{ flex: 1 }}>
-                    <Txt style={{ fontSize: 28, fontWeight: '600', opacity: r.on ? 1 : 0.45 }}>{r.time}</Txt>
+                    <Txt style={{ fontSize: 28, lineHeight: 36, fontWeight: '600', opacity: r.on ? 1 : 0.45 }}>{r.time}</Txt>
                     <Txt variant="caption" color="textSecondary">{Number(r.time.slice(0, 2)) < 12 ? t('rem.morning') : t('rem.evening')}</Txt>
                   </Pressable>
                   <Switch
@@ -96,38 +96,86 @@ export default function Reminders() {
   );
 }
 
-/** Hour and minute with big plus/minus buttons: no native time picker, same look everywhere. */
+const ROW = 44;
+const ROWS = 5;
+const pad2 = (n: number) => String(n).padStart(2, '0');
+
+/** Hour and minute on two scrolling wheels, like a phone alarm: no native time picker, same look everywhere. */
 function TimePopup({ reminder, onClose, onChange, taken }: { reminder: Reminder | null; onClose: () => void; onChange: (time: string) => void; taken: string[] }) {
   const { t } = useApp();
   const time = reminder?.time ?? '20:30';
-  const step = (minutes: number) => {
-    let next = shiftTime(time, minutes);
-    for (let i = 0; i < 1440 && taken.includes(next); i++) next = shiftTime(next, minutes);
-    onChange(next);
+  const hour = Number(time.slice(0, 2));
+  const minute = Number(time.slice(3));
+  const pick = (h: number, m: number) => {
+    let next = `${pad2(h)}:${pad2(m)}`;
+    for (let i = 0; i < 1440 && taken.includes(next); i++) next = shiftTime(next, 1);
+    if (next !== time) onChange(next);
   };
   return (
     <Popup visible={reminder !== null} onClose={onClose} title={t('rem.changeTime')} footer={<Button label={t('common.done')} onPress={onClose} style={{ flex: 1 }} />}>
-      <View style={{ flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 16, paddingVertical: 8 }}>
-        <Stepper label={t('rem.hour')} text={time.slice(0, 2)} onStep={(d) => step(d * 60)} />
-        <Txt style={{ fontSize: 40, fontWeight: '600' }}>:</Txt>
-        <Stepper label={t('rem.minute')} text={time.slice(3)} onStep={(d) => step(d * 5)} />
+      <View style={{ flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 8, paddingVertical: 8 }}>
+        <Wheel label={t('rem.hour')} count={24} value={hour} onSelect={(h) => pick(h, minute)} />
+        <Txt style={{ fontSize: 32, lineHeight: 40, fontWeight: '600' }}>:</Txt>
+        <Wheel label={t('rem.minute')} count={60} value={minute} onSelect={(m) => pick(hour, m)} />
       </View>
     </Popup>
   );
 }
 
-function Stepper({ label, text, onStep }: { label: string; text: string; onStep: (direction: 1 | -1) => void }) {
+function Wheel({ label, count, value, onSelect }: { label: string; count: number; value: number; onSelect: (value: number) => void }) {
   const theme = useTheme();
-  const button = { width: 64, height: 44, borderRadius: 12, backgroundColor: theme.backgroundElement, alignItems: 'center', justifyContent: 'center' } as const;
+  const ref = useRef<ComponentRef<typeof ScrollView>>(null);
+  const settled = useRef(value);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const settle = (y: number) => {
+    const index = Math.max(0, Math.min(count - 1, Math.round(y / ROW)));
+    ref.current?.scrollTo({ y: index * ROW, animated: true });
+    if (index !== settled.current) {
+      settled.current = index;
+      onSelect(index);
+    }
+  };
+  // Follows the value when it changes from outside (a time already used moves on to the next free one).
+  useEffect(() => {
+    if (value !== settled.current) {
+      settled.current = value;
+      ref.current?.scrollTo({ y: value * ROW, animated: true });
+    }
+  }, [value]);
+  useEffect(() => {
+    ref.current?.scrollTo({ y: value * ROW, animated: false });
+    return () => { if (timer.current) clearTimeout(timer.current); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   return (
-    <View style={{ alignItems: 'center', gap: 6 }}>
-      <Pressable accessibilityRole="button" accessibilityLabel={`${label} +`} onPress={() => onStep(1)} style={button}>
-        <Txt style={{ fontSize: 22 }}>＋</Txt>
-      </Pressable>
-      <Txt style={{ fontSize: 40, fontWeight: '600' }}>{text}</Txt>
-      <Pressable accessibilityRole="button" accessibilityLabel={`${label} −`} onPress={() => onStep(-1)} style={button}>
-        <Txt style={{ fontSize: 22 }}>－</Txt>
-      </Pressable>
+    <View style={{ width: 88, height: ROW * ROWS }} accessibilityLabel={label}>
+      <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: ROW * 2, height: ROW, borderRadius: 12, backgroundColor: theme.backgroundElement }} />
+      <ScrollView
+        ref={ref}
+        nestedScrollEnabled
+        showsVerticalScrollIndicator={false}
+        snapToInterval={ROW}
+        decelerationRate="fast"
+        scrollEventThrottle={32}
+        contentOffset={{ x: 0, y: value * ROW }}
+        contentContainerStyle={{ paddingVertical: ROW * 2 }}
+        onMomentumScrollEnd={(e) => settle(e.nativeEvent.contentOffset.y)}
+        onScrollEndDrag={(e) => { if (Platform.OS === 'ios') settle(e.nativeEvent.contentOffset.y); }}
+        onScroll={(e) => {
+          if (Platform.OS !== 'web') return;
+          const y = e.nativeEvent.contentOffset.y;
+          if (timer.current) clearTimeout(timer.current);
+          timer.current = setTimeout(() => settle(y), 120);
+        }}
+      >
+        {Array.from({ length: count }, (_, i) => (
+          <Pressable key={i} accessibilityRole="button" onPress={() => settle(i * ROW)} style={{ height: ROW, alignItems: 'center', justifyContent: 'center' }}>
+            <Txt style={{ fontSize: 28, lineHeight: 36, fontWeight: i === value ? '700' : '400', opacity: i === value ? 1 : 0.4, fontVariant: ['tabular-nums'] }}>{pad2(i)}</Txt>
+          </Pressable>
+        ))}
+      </ScrollView>
     </View>
   );
 }
