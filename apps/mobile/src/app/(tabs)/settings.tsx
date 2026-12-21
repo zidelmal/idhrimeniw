@@ -95,8 +95,10 @@ export default function Settings() {
           <Divider />
           <Row title={t('set.backup')} subtitle={backupLabel(backupStatus(settings.lastBackupAt, todayISO(), 0), t)} right={<Txt color="textSecondary">›</Txt>} onPress={() => router.push('/backup')} />
           <Divider />
+          {/* Import from other apps: switched off for now (the screen and its code are kept in app/import.tsx).
           <Row title={t('set.importCsv')} right={<Txt color="textSecondary">›</Txt>} onPress={() => router.push('/import')} />
           <Divider />
+          */}
           <Row title={t('set.exportCsv')} right={<Txt color="textSecondary">›</Txt>} onPress={exportCsv} />
           <Divider />
           <Row title={t('set.erase')} right={<Txt color="negative">›</Txt>} onPress={erase} />
