@@ -9,11 +9,13 @@ import { confirm, showError } from '@/lib/errors';
 import { todayISO } from '@/lib/dates';
 import { forgetBackupFolder, pickTextFile, randomBytes, saveBackupFile, shareTextFile } from '@/lib/files';
 import { backupFileName } from '@/engine/backup-file';
+import { backupStatus } from '@/engine/backup-status';
+import { backupLabel } from '@/lib/backup-label';
 import { useApp } from '@/providers/app-provider';
 
 export default function Backup() {
   const db = useSQLiteContext();
-  const { t } = useApp();
+  const { t, settings, update } = useApp();
   const [pass, setPass] = useState('');
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
@@ -39,12 +41,16 @@ export default function Backup() {
   const doExport = () =>
     run(async () => {
       const saved = await saveBackupFile(await encrypted(), todayISO());
-      if (saved) setMsg(t('bk.savedTo', { name: saved.name, folder: saved.folder }));
+      if (saved) {
+        await update('lastBackupAt', todayISO());
+        setMsg(t('bk.savedTo', { name: saved.name, folder: saved.folder }));
+      }
     });
 
   const doShare = () =>
     run(async () => {
       await shareTextFile(backupFileName(todayISO()), await encrypted(), 'application/json');
+      await update('lastBackupAt', todayISO());
       setMsg(t('bk.done'));
     });
 
@@ -67,6 +73,8 @@ export default function Backup() {
       }
       if (!(await confirm(t('bk.restoreWarn'), t('bk.restore'), t('common.cancel')))) return;
       await importAll(db, data);
+      // The restored data is exactly what that file holds: its date is the last backup of this data.
+      await update('lastBackupAt', typeof data.exportedAt === 'string' ? data.exportedAt.slice(0, 10) : null);
       setMsg(t('bk.restored'));
     });
 
@@ -74,6 +82,7 @@ export default function Backup() {
     <Screen style={{ paddingTop: 12 }}>
       <Stack.Screen options={{ title: t('bk.title') }} />
       <Txt color="textSecondary">{t('bk.intro')}</Txt>
+      <Txt style={{ fontWeight: '600' }}>{backupLabel(backupStatus(settings.lastBackupAt, todayISO(), 0), t)}</Txt>
       <Card>
         <Field label={t('bk.passphrase')} value={pass} onChangeText={setPass} secureTextEntry autoCapitalize="none" autoCorrect={false} error={error} />
         <Button label={busy ? t('bk.working') : t('bk.export')} onPress={doExport} loading={busy} />

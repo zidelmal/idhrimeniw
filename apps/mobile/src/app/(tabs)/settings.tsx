@@ -6,9 +6,12 @@ import { Switch, View } from 'react-native';
 import { CurrencyPicker, categoryLabel } from '@/components/pickers';
 import { Card, Divider, Row, Screen, ScreenHeader, Section, Segmented, Txt } from '@/components/ui';
 import { eraseAll, listAccounts, listCategories, listTransactions } from '@/db/repo';
+import { backupStatus } from '@/engine/backup-status';
 import { toCsv } from '@/engine/csv';
 import { cleanReminders } from '@/engine/reminders';
 import { toDecimalString } from '@/engine/money';
+import { backupLabel } from '@/lib/backup-label';
+import { todayISO } from '@/lib/dates';
 import { confirm, showError } from '@/lib/errors';
 import { shareTextFile } from '@/lib/files';
 import { useTheme } from '@/hooks/use-theme';
@@ -90,7 +93,7 @@ export default function Settings() {
           <Divider />
           <Row title={t('rates.title')} right={<Txt color="textSecondary">›</Txt>} onPress={() => router.push('/rates')} />
           <Divider />
-          <Row title={t('set.backup')} right={<Txt color="textSecondary">›</Txt>} onPress={() => router.push('/backup')} />
+          <Row title={t('set.backup')} subtitle={backupLabel(backupStatus(settings.lastBackupAt, todayISO(), 0), t)} right={<Txt color="textSecondary">›</Txt>} onPress={() => router.push('/backup')} />
           <Divider />
           <Row title={t('set.importCsv')} right={<Txt color="textSecondary">›</Txt>} onPress={() => router.push('/import')} />
           <Divider />

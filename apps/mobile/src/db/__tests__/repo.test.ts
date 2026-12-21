@@ -9,7 +9,7 @@ import { adapter } from './sqlite-adapter';
 import {
   addTransaction, addTransfer, createAccount, createCategory, deleteAccount, deleteCategory, deleteTransaction, eraseAll,
   exportAll, getSettings, getTransfer, importAll, listAccounts, listCategories, listFxRates, listTransactions,
-  setSetting, updateAccount, updateTransfer,
+  restoreTransactions, setSetting, updateAccount, updateTransfer,
 } from '../repo';
 
 let n = 0;
@@ -192,5 +192,43 @@ describe('categories, settings, backup', () => {
     bad.transactions[0].accountId = 'ghost';
     await expect(importAll(db, bad)).rejects.toThrow();
     expect((await listAccounts(db, true)).length).toBe(2); // untouched by the failed restore
+  });
+});
+
+describe('undoing a deletion', () => {
+  it('puts a deleted operation back exactly as it was', async () => {
+    const a = await acct('Main', 'EUR', 1000);
+    const cat = (await listCategories(db)).find((c) => c.kind === 'expense')!;
+    const id = await addTransaction(db, { accountId: a, categoryId: cat.id, kind: 'expense', amount: 250, date: '2026-02-03', note: 'lunch' });
+    const before = await listTransactions(db);
+    const removed = await deleteTransaction(db, id);
+    expect(removed).toHaveLength(1);
+    expect(await listTransactions(db)).toHaveLength(0);
+    await restoreTransactions(db, removed);
+    expect(await listTransactions(db)).toEqual(before);
+  });
+
+  it('puts back both legs and the fee of a transfer', async () => {
+    const eur = await acct('EUR', 'EUR', 5000);
+    const usd = await acct('USD', 'USD');
+    const id = await addTransfer(db, { fromAccountId: eur, toAccountId: usd, amountOut: 1000, amountIn: 1100, fee: 50, date: '2026-03-01', note: '' });
+    const before = await listTransactions(db);
+    const removed = await deleteTransaction(db, (await getTransfer(db, id))!.from.id);
+    expect(removed.length).toBe(before.length);
+    expect(await listTransactions(db)).toHaveLength(0);
+    await restoreTransactions(db, removed);
+    expect(await listTransactions(db)).toEqual(before);
+    expect(await getTransfer(db, id)).not.toBeNull();
+  });
+
+  it('restores without a category when it was deleted meanwhile, and does nothing for an unknown id', async () => {
+    const a = await acct('Main', 'EUR');
+    const cat = await createCategory(db, { name: 'Temp', kind: 'expense', iconType: 'emoji', icon: '🧪', color: '#111' });
+    const id = await addTransaction(db, { accountId: a, categoryId: cat, kind: 'expense', amount: 10, date: '2026-02-03', note: '' });
+    const removed = await deleteTransaction(db, id);
+    await db.runAsync('DELETE FROM categories WHERE id = ?', [cat]);
+    await restoreTransactions(db, removed);
+    expect((await listTransactions(db))[0].categoryId).toBeNull();
+    expect(await deleteTransaction(db, 'missing')).toEqual([]);
   });
 });

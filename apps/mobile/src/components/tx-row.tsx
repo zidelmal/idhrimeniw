@@ -8,8 +8,9 @@ import type { RateBook } from '@/engine/fx';
 import { useTheme } from '@/hooks/use-theme';
 import { useApp } from '@/providers/app-provider';
 
-export function TxRow({ tx, accounts, categories, book, onOpen }: { tx: Transaction; accounts: Map<string, Account>; categories: Map<string, Category>; book?: RateBook; /** Replaces the default navigation, e.g. to close a window first. */ onOpen?: (path: string) => void }) {
-  const { t, money, settings } = useApp();
+export function TxRow({ tx, accounts, categories, book, onOpen, masked = false }: { tx: Transaction; accounts: Map<string, Account>; categories: Map<string, Category>; book?: RateBook; /** Replaces the default navigation, e.g. to close a window first. */ onOpen?: (path: string) => void; /** Honour the "hide amounts" setting (home screen). */ masked?: boolean }) {
+  const { t, money: plain, amount, settings } = useApp();
+  const money = masked ? amount : plain;
   const theme = useTheme();
   const account = accounts.get(tx.accountId);
   const cat = tx.categoryId ? categories.get(tx.categoryId) : undefined;

@@ -2,13 +2,14 @@ import { router } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useMemo, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
-import Svg, { Path } from 'react-native-svg';
+import Svg, { Circle, Path } from 'react-native-svg';
 
 import { CurrencyBreakdown, type CurrencyShare } from '@/components/currency-breakdown';
 import { maps, TxRow } from '@/components/tx-row';
 import { Banner, Button, Card, Divider, EmptyState, Screen, Section, Txt } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { useAccounts, useCategories, useRateBook, useStatTxs } from '@/db/hooks';
+import { backupStatus } from '@/engine/backup-status';
 import { computeBalances, computeNetWorth } from '@/engine/balances';
 import { monthRange, summarize } from '@/engine/stats';
 import { useTheme } from '@/hooks/use-theme';
@@ -18,7 +19,7 @@ import { refreshRates } from '@/lib/refresh-rates';
 import { useApp } from '@/providers/app-provider';
 
 export default function Home() {
-  const { t, money, settings } = useApp();
+  const { t, amount: money, settings, update } = useApp();
   const theme = useTheme();
   const main = settings.mainCurrency;
   const { data: accounts, loading } = useAccounts();
@@ -61,6 +62,8 @@ export default function Home() {
     [view.net, main, book, today],
   );
 
+  const backup = backupStatus(settings.lastBackupAt, today, (txs ?? []).length);
+
   const { accountMap, categoryMap } = maps(accounts, categories);
   const recent = (txs ?? []).filter((x) => x.date <= today).slice(0, 8);
 
@@ -81,6 +84,19 @@ export default function Home() {
       <Card style={{ backgroundColor: theme.hero, borderColor: theme.hero }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
           <Txt variant="caption" style={{ color: theme.onHero, opacity: 0.85 }}>{t('home.netWorth')}</Txt>
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={settings.hideAmounts ? t('home.showAmounts') : t('home.hideAmounts')}
+            onPress={() => void update('hideAmounts', !settings.hideAmounts)}
+            hitSlop={8}
+            style={{ width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.22)' }}>
+            <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke={theme.onHero} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+              <Path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z" />
+              <Circle cx={12} cy={12} r={3} />
+              {settings.hideAmounts ? <Path d="M3 3l18 18" /> : null}
+            </Svg>
+          </Pressable>
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={t('conv.title')}
@@ -91,6 +107,7 @@ export default function Home() {
               <Path d="M7 4L3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7" />
             </Svg>
           </Pressable>
+          </View>
         </View>
         <Txt style={{ color: theme.onHero, fontSize: 38, lineHeight: 46, fontWeight: '800', fontVariant: ['tabular-nums'] }} adjustsFontSizeToFit numberOfLines={1}>
           {money(view.net.total, main)}
@@ -107,6 +124,13 @@ export default function Home() {
               <Button label={t('home.addRate')} variant="secondary" onPress={() => router.push('/rates')} style={{ flex: 1 }} />
             </View>
           }
+        />
+      ) : null}
+
+      {backup.remind ? (
+        <Banner
+          text={backup.kind === 'never' ? t('home.backupNever') : t('home.backupOld', { n: backup.days })}
+          action={<Button label={t('home.backupNow')} variant="secondary" onPress={() => router.push('/backup')} />}
         />
       ) : null}
 
@@ -138,7 +162,7 @@ export default function Home() {
           {recent.length === 0 ? <EmptyState title={t('common.empty')} /> : recent.map((tx, i) => (
             <View key={tx.id}>
               {i > 0 ? <Divider /> : null}
-              <TxRow tx={tx} accounts={accountMap} categories={categoryMap} book={book} />
+              <TxRow masked tx={tx} accounts={accountMap} categories={categoryMap} book={book} />
             </View>
           ))}
         </Card>

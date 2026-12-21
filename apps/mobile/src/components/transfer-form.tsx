@@ -6,11 +6,12 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { AccountPicker, AmountField, DateField, FormActions } from '@/components/pickers';
 import { Banner, Button, Field, Screen, Txt } from '@/components/ui';
 import { useAccounts } from '@/db/hooks';
-import { addTransfer, deleteTransaction, getTransfer, updateTransfer } from '@/db/repo';
+import { addTransfer, deleteTransaction, getTransfer, restoreTransactions, updateTransfer } from '@/db/repo';
 import { convertMinor, effectiveRate } from '@/engine/fx';
 import { parseAmount, toDecimalString } from '@/engine/money';
 import { fetchRate } from '@/lib/rate-fetch';
 import { confirm, showError } from '@/lib/errors';
+import { showToast } from '@/lib/toast';
 import { isValidISODate, todayISO } from '@/lib/dates';
 import { useApp } from '@/providers/app-provider';
 
@@ -127,10 +128,11 @@ export function TransferForm({ id, header, initial, onCarry }: { id: string; hea
   };
 
   const remove = async () => {
-    if (!(await confirm(t('common.confirmDelete'), t('common.delete'), t('common.cancel')))) return;
+    if (!(await confirm(t('op.confirmDelete'), t('common.delete'), t('common.cancel')))) return;
     const tr = await getTransfer(db, id);
-    if (tr) await deleteTransaction(db, tr.from.id);
+    const removed = tr ? await deleteTransaction(db, tr.from.id) : [];
     goBack();
+    if (removed.length) showToast(t('toast.deleted'), { actionLabel: t('toast.undo'), onAction: () => restoreTransactions(db, removed) });
   };
 
   if (all.length < 2) {

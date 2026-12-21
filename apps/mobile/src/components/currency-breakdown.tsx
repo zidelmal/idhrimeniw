@@ -16,7 +16,7 @@ const PALETTE = ['#0F5C99', '#157A44', '#F6C445', '#8E5BD0', '#E0602B', '#2AA7B8
 
 /** Where the money is: one bar split by currency, then the real amount of each currency and its equivalent. */
 export function CurrencyBreakdown({ items, main, expanded, onToggle }: { items: CurrencyShare[]; main: string; expanded: boolean; onToggle: () => void }) {
-  const { t, money } = useApp();
+  const { t, amount: money } = useApp();
   const theme = useTheme();
   const positive = items.map((i) => Math.max(0, i.converted ?? 0));
   const total = positive.reduce((a, b) => a + b, 0);

@@ -1,6 +1,7 @@
 import * as Crypto from 'expo-crypto';
 import type { SQLiteDatabase } from 'expo-sqlite';
 
+import { sortAccounts } from '@/engine/account-order';
 import { isCurrencyCode } from '@/engine/currencies';
 import { effectiveRate } from '@/engine/fx';
 import type { FxRate } from '@/engine/fx';
@@ -59,9 +60,9 @@ const toAccount = (r: AccountRow): Account => ({
 
 export async function listAccounts(db: SQLiteDatabase, includeArchived = false): Promise<Account[]> {
   const rows = await db.getAllAsync<AccountRow>(
-    `SELECT * FROM accounts ${includeArchived ? '' : 'WHERE archived = 0'} ORDER BY archived, sort_order, created_at`,
+    `SELECT * FROM accounts ${includeArchived ? '' : 'WHERE archived = 0'} ORDER BY created_at`,
   );
-  return rows.map(toAccount);
+  return sortAccounts(rows.map(toAccount));
 }
 
 export type AccountInput = Pick<Account, 'name' | 'type' | 'currency' | 'icon' | 'color' | 'openingBalance'>;
@@ -313,12 +314,36 @@ export async function updateTransaction(db: SQLiteDatabase, id: string, t: TxInp
   notifyDataChanged();
 }
 
-/** Deleting any leg of a transfer deletes the whole transfer (both legs and the fee). */
-export async function deleteTransaction(db: SQLiteDatabase, id: string): Promise<void> {
+/**
+ * Deleting any leg of a transfer deletes the whole transfer (both legs and the fee).
+ * Returns what was removed so the caller can offer to undo it with {@link restoreTransactions}.
+ */
+export async function deleteTransaction(db: SQLiteDatabase, id: string): Promise<Transaction[]> {
   const cur = await getTransaction(db, id);
-  if (!cur) return;
+  if (!cur) return [];
+  const rows = cur.transferId
+    ? await db.getAllAsync<TxRow>('SELECT * FROM transactions WHERE transfer_id = ?', [cur.transferId])
+    : [];
+  const removed = cur.transferId ? rows.map(toTx) : [cur];
   if (cur.transferId) await db.runAsync('DELETE FROM transactions WHERE transfer_id = ?', [cur.transferId]);
   else await db.runAsync('DELETE FROM transactions WHERE id = ?', [id]);
+  notifyDataChanged();
+  return removed;
+}
+
+/** Puts back operations removed by {@link deleteTransaction}, all or nothing. A category deleted meanwhile becomes "none". */
+export async function restoreTransactions(db: SQLiteDatabase, txs: Transaction[]): Promise<void> {
+  if (txs.length === 0) return;
+  await db.withTransactionAsync(async () => {
+    for (const x of txs) {
+      const category = x.categoryId ? await db.getFirstAsync<{ id: string }>('SELECT id FROM categories WHERE id = ?', [x.categoryId]) : null;
+      await db.runAsync(
+        `INSERT OR REPLACE INTO transactions (id, account_id, category_id, kind, amount, currency, date, note, transfer_id, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [x.id, x.accountId, category ? x.categoryId : null, x.kind, x.amount, x.currency, x.date, x.note, x.transferId, x.createdAt],
+      );
+    }
+  });
   notifyDataChanged();
 }
 

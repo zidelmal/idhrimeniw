@@ -7,6 +7,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AutoRates } from '@/components/auto-rates';
 import { DialogHost } from '@/components/dialog-host';
 import { LockGate } from '@/components/lock-gate';
+import { ToastHost } from '@/components/toast-host';
 import { RemindersSync } from '@/components/reminders-sync';
 import { Colors } from '@/constants/theme';
 import { migrate } from '@/db/schema';
@@ -47,6 +48,7 @@ function Screens() {
       <AutoRates />
       <RemindersSync />
       <DialogHost />
+      <ToastHost />
     </ThemeProvider>
   );
 }

@@ -7,9 +7,10 @@ import { AccountPicker, AmountField, CategoryPicker, DateField, FormActions } fr
 import { TransferForm } from '@/components/transfer-form';
 import { Field, Screen, Segmented } from '@/components/ui';
 import { useAccounts, useCategories } from '@/db/hooks';
-import { addTransaction, deleteTransaction, getTransaction, updateTransaction } from '@/db/repo';
+import { addTransaction, deleteTransaction, getTransaction, restoreTransactions, updateTransaction } from '@/db/repo';
 import { parseAmount, toDecimalString } from '@/engine/money';
 import { confirm, showError } from '@/lib/errors';
+import { showToast } from '@/lib/toast';
 import { isValidISODate, todayISO } from '@/lib/dates';
 import { useApp } from '@/providers/app-provider';
 
@@ -97,9 +98,10 @@ export default function TransactionForm() {
   };
 
   const remove = async () => {
-    if (await confirm(t('common.confirmDelete'), t('common.delete'), t('common.cancel'))) {
-      await deleteTransaction(db, id);
+    if (await confirm(t('op.confirmDelete'), t('common.delete'), t('common.cancel'))) {
+      const removed = await deleteTransaction(db, id);
       goBack();
+      showToast(t('toast.deleted'), { actionLabel: t('toast.undo'), onAction: () => restoreTransactions(db, removed) });
     }
   };
 

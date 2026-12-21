@@ -68,6 +68,10 @@ export type Settings = {
   /** Daily reminders to record the day's operations (local notifications; nothing leaves the phone). */
   reminders: Reminder[];
   /** Last currencies used in the converter (null = pick sensible defaults). */
+  /** ISO date of the last backup made or sent from this phone (null = never). */
+  lastBackupAt: string | null;
+  /** Hide the amounts on the home and accounts screens (for use in public). */
+  hideAmounts: boolean;
   converterFrom: string | null;
   converterTo: string | null;
 };
@@ -81,6 +85,8 @@ export const DEFAULT_SETTINGS: Settings = {
   autoRates: false,
   ratesFetchedAt: null,
   reminders: [],
+  lastBackupAt: null,
+  hideAmounts: false,
   converterFrom: null,
   converterTo: null,
 };

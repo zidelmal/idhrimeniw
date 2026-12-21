@@ -16,6 +16,8 @@ type Ctx = {
   t: (key: TranslationKey, params?: Record<string, string | number>) => string;
   /** Format a minor-unit amount for display in the user's locale. */
   money: (minor: number, currency: string) => string;
+  /** Like `money`, but shows dots when the user chose to hide amounts. For the home and accounts screens. */
+  amount: (minor: number, currency: string) => string;
   update: <K extends keyof Settings>(key: K, value: Settings[K]) => Promise<void>;
 };
 
@@ -37,9 +39,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const t = useCallback<Ctx['t']>((key, params) => translate(language, key, params), [language]);
   const money = useCallback((minor: number, currency: string) => formatMoney(minor, currency, locale), [locale]);
+  const hide = settings.hideAmounts;
+  const amount = useCallback((minor: number, currency: string) => (hide ? '****' : formatMoney(minor, currency, locale)), [hide, locale]);
   const update = useCallback<Ctx['update']>((key, value) => setSetting(db, key, value), [db]);
 
-  const value = useMemo(() => ({ settings, language, locale, t, money, update }), [settings, language, locale, t, money, update]);
+  const value = useMemo(() => ({ settings, language, locale, t, money, amount, update }), [settings, language, locale, t, money, amount, update]);
 
   // Wait for settings so the first paint already has the right language / theme.
   if (!data) return null;

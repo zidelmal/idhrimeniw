@@ -6,6 +6,7 @@ import { IconBadge } from '@/components/pickers';
 import { Button, Card, EmptyState, Screen, ScreenHeader, Section, Txt } from '@/components/ui';
 import { useAccounts, useRateBook, useStatTxs } from '@/db/hooks';
 import type { Account } from '@/db/types';
+import { groupByCurrency } from '@/engine/account-order';
 import { computeBalances } from '@/engine/balances';
 import { monthRange, summarize } from '@/engine/stats';
 import { useTheme } from '@/hooks/use-theme';
@@ -13,7 +14,7 @@ import { currentMonth, todayISO } from '@/lib/dates';
 import { useApp } from '@/providers/app-provider';
 
 export default function Accounts() {
-  const { t, money, settings } = useApp();
+  const { t, amount: money, settings } = useApp();
   const theme = useTheme();
   const main = settings.mainCurrency;
   const { data } = useAccounts(true);
@@ -29,6 +30,8 @@ export default function Accounts() {
   }, [data, statTxs, book]);
   const active = (data ?? []).filter((a) => !a.archived);
   const archived = (data ?? []).filter((a) => a.archived);
+
+  const total = (group: Account[]) => money(group.reduce((sum, a) => sum + (balances.get(a.id) ?? 0), 0), group[0].currency);
 
   const card = (a: Account) => {
     const balance = balances.get(a.id) ?? 0;
@@ -71,9 +74,28 @@ export default function Accounts() {
       {active.length === 0 ? (
         <EmptyState title={t('home.welcomeTitle')} body={t('home.welcomeBody')} action={<Button label={t('home.createAccount')} onPress={() => router.push('/account/new')} />} />
       ) : (
-        active.map(card)
+        <ByCurrency accounts={active} card={card} total={total} />
       )}
-      {archived.length ? <Section title={t('account.archived')}>{archived.map(card)}</Section> : null}
+      {archived.length ? <Section title={t('account.archived')}><ByCurrency accounts={archived} card={card} total={total} /></Section> : null}
     </Screen>
+  );
+}
+
+/** Accounts (already sorted) with a small currency heading above each group, when there is more than one. */
+function ByCurrency({ accounts, card, total }: { accounts: Account[]; card: (a: Account) => React.ReactNode; total: (group: Account[]) => string }) {
+  const groups = groupByCurrency(accounts);
+  if (groups.length < 2) return <>{accounts.map(card)}</>;
+  return (
+    <>
+      {groups.map((g) => (
+        <View key={g.currency} style={{ gap: 12 }}>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', marginTop: 4 }}>
+            <Txt variant="caption" color="textSecondary" style={{ fontWeight: '700', letterSpacing: 1 }}>{g.currency}</Txt>
+            <Txt variant="caption" color="textSecondary" style={{ fontWeight: '700', fontVariant: ['tabular-nums'] }}>{total(g.accounts)}</Txt>
+          </View>
+          {g.accounts.map(card)}
+        </View>
+      ))}
+    </>
   );
 }
